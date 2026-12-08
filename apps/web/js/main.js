@@ -289,7 +289,9 @@ async function setMode(m) {
   if (mode === 'calle') (await import('./street-imagery.js')).hideStreetImagery()
   if (mode === 'simular' && m !== 'simular') (await import('./simulation.js')).hideSimulation()
   if (mode === 'operativos' && m !== 'operativos') (await import('./joint-ops.js')).hideJointOps()
-  const mediaModes = ['ninio', 'satelite', 'vuelos', 'calle', 'operativos']
+  if (mode === 'peru360' && m !== 'peru360') (await import('./peru360.js')).hidePeru360()
+  if (m === 'simular') m = 'mapa'   // «Simular» deshabilitado hasta completar su revisión
+  const mediaModes = ['ninio', 'satelite', 'vuelos', 'calle', 'operativos']   // Perú 360 conserva el color del mapa
   if (mediaModes.includes(m) !== mediaModes.includes(mode)) {
     if (mediaModes.includes(m)) choroplethBeforeMedia = state.hideChoropleth
     state.hideChoropleth = mediaModes.includes(m) ? true : choroplethBeforeMedia
@@ -325,6 +327,10 @@ async function setMode(m) {
   if (m === 'operativos') {
     panelView = 'ops'
     return (await import('./joint-ops.js')).renderJointOps()
+  }
+  if (m === 'peru360') {
+    panelView = 'peru360'
+    return (await import('./peru360.js')).renderPeru360()
   }
   if (m === 'mapa') {
     panelView = 'overview'
@@ -638,7 +644,7 @@ async function boot() {
     const b = e.target.closest('[data-mode]')
     if (!b) return
     await mapStartup
-    if (!['mapa', 'satelite', 'vuelos', 'calle', 'simular', 'operativos'].includes(b.dataset.mode)) await metadataReady
+    if (!['mapa', 'satelite', 'vuelos', 'calle', 'simular', 'operativos', 'peru360'].includes(b.dataset.mode)) await metadataReady
     setMode(b.dataset.mode)
   })
   initAssistant(assistantActions)
@@ -652,6 +658,7 @@ async function boot() {
       if (routePick(e.lngLat) || visionPick(e.lngLat)) return
       if (mode === 'simular') return import('./simulation.js').then((s) => s.onMapClick(e))
       if (mode === 'operativos') return import('./joint-ops.js').then((s) => s.onMapClick(e))
+      if (mode === 'peru360') return import('./peru360.js').then((s) => s.onMapClick(e))
       if (isRadarOn() && mode !== 'simular') { if (!e.originalEvent?.target?.closest?.('.maplibregl-marker')) radarClick(e.lngLat); return }
       if (state.live.has('sun')) {
         if (map.getZoom() < 16) return toast('Acerca más: el análisis solar trabaja a nivel de casa (zoom 16 o más)')
@@ -682,9 +689,7 @@ async function boot() {
   mapStartup.then(initCinematic).catch(() => {})
   initUsers()
   // el laboratorio de simulación solo existe en la instalación local
-  mapStartup.then(() => getJSON('/api/v1/sim/engines')).then((s) => {
-    if (s.local) document.querySelector('[data-mode="simular"]').hidden = false
-  }).catch(() => {})
+  // «Simular» queda deshabilitado (en revisión): no se muestra ni en la instalación local.
   metadataReady = getJSON('/api/v1/intel/crime/families').then((fam) => {
     state.extent = fam.sidpol
     meta = { ...meta, indicators: fam.indicators, modalities: fam.sidpol?.modalities || [], devida: [] }

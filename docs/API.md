@@ -115,6 +115,18 @@ Las respuestas OSIPTEL incluyen año, checksum, licencia y transformación. OSM 
 Errores del gateway: `AI_DISABLED · INVALID_REQUEST · INVALID_MODE · CAPABILITY_UNSUPPORTED · PRIVACY_DENIED · RESOURCE_DENIED ·
 BUDGET_DENIED · DEADLINE_EXCEEDED · PROVIDER_UNAVAILABLE · OUTPUT_INVALID · CANCELLED · TOOL_DENIED`.
 
+## Perú 360 (en línea y local)
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/v1/intel/peru360` | Estado: overlays, empresas (origen completa/extracto), edificios y `provenance`. |
+| GET | `/api/v1/intel/peru360/route?a=lon,lat&b=lon,lat&profile=foot\|car` | Ruta OSRM (FOSSGIS) con `km`, `min`, `kind: calculado`; sin servicio, línea recta con `kind: estimacion`. |
+| GET | `/api/v1/intel/overlays` · `/overlays/{id}/{z}/{x}/{y}.png` | 23 capas ráster oficiales (INGEMMET, MINAM, SoilGrids, GFW) por proxy con lista blanca y caché de 7 días. |
+| GET | `/api/v1/intel/buildings` · `/buildings/{z}/{x}/{y}.pbf` | Edificios VIDA (PMTiles v3, capa `PER`, z0–15). |
+| GET | `/api/v1/intel/companies?bbox=o,s,e,n&rubro=&comex=1&limit=` | Personas jurídicas activas a la vista (si el área supera 4 grados², `zoom_in`). |
+| GET | `/api/v1/intel/companies/{ruc}` · `/{ruc}/web` | Ficha (solo `20\d{9}`) y contraste del rubro con su web (protegido contra SSRF; no sigue redirecciones a destinos privados). |
+| GET | `/api/v1/intel/ops/target?lat=&lon=&salt=` | Objetivo simulado: dirección aproximada (OSM) + persona **FICTICIA** con documento `SIM-XXXXXX`; `kind: simulacion`. |
+
 ## Operativos conjuntos (en línea y local)
 
 | Método | Ruta | Descripción |

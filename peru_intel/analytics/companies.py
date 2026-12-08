@@ -1,0 +1,182 @@
+"""Empresas en el mapa: solo personas jurídicas activas (padrón RUC SUNAT consolidado en el Portal de Empresas local).
+
+Orígenes, en orden:
+1. Base completa local (`PI_EMPRESAS_DB` o D:\\databases\\portal\\empresas_full.db) — todas las personas jurídicas con coordenadas.
+2. Extracto publicado `data/normalized/empresas_mapa.sqlite` (comercio exterior, web propia, ≥ 20 trabajadores o entidad pública).
+
+Nunca se devuelve información de personas naturales (ni representantes, ni teléfonos o correos).
+«Contrastar con la web»: descarga la portada pública declarada por la empresa y compara su texto con el rubro CIIU;
+el resultado es una comparación automática de palabras (no una verificación legal).
+"""
+from __future__ import annotations
+
+import html
+import ipaddress
+import os
+import re
+import socket
+import sqlite3
+import threading
+import unicodedata
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from .. import config
+
+FULL_DB = Path(os.environ.get("PI_EMPRESAS_DB", r"D:\databases\portal\empresas_full.db"))
+EXTRACT = config.DATA / "normalized" / "empresas_mapa.sqlite"
+FIELDS = ("ruc", "razon_social", "nombre_comercial", "ciiu_codigo", "ciiu_descripcion", "rubro_normalizado", "comercio_exterior",
+          "sitio_web", "num_trabajadores", "direccion_fiscal", "ubigeo", "departamento", "provincia", "distrito", "latitud",
+          "longitud", "condicion_domicilio", "buen_contribuyente", "es_entidad_publica", "productos_servicios", "tipo_contribuyente",
+          "fecha_inscripcion", "num_contratos", "monto_contratado")
+_LOCAL = threading.local()
+
+
+def _conn():
+    c = getattr(_LOCAL, "c", None)
+    if c is None:
+        if FULL_DB.exists() and os.environ.get("PI_EMPRESAS_FULL", "1") == "1":
+            c = sqlite3.connect(f"file:{FULL_DB.as_posix()}?mode=ro", uri=True, check_same_thread=False)
+            c.execute("PRAGMA query_only=1")
+            _LOCAL.kind = "completa"
+        elif EXTRACT.exists():
+            c = sqlite3.connect(f"file:{EXTRACT.as_posix()}?mode=ro", uri=True, check_same_thread=False)
+            _LOCAL.kind = "extracto"
+        else:
+            return None
+        _LOCAL.c = c
+    return c
+
+
+def status() -> dict:
+    c = _conn()
+    return {"available": bool(c), "origin": getattr(_LOCAL, "kind", None),
+            "note": "Solo personas jurídicas activas; sin datos de personas naturales."}
+
+
+def _row(r) -> dict:
+    d = dict(zip(FIELDS, r))
+    return d
+
+
+def in_bbox(bbox: list[float], rubro: str | None = None, comex: bool = False, limit: int = 1500) -> dict:
+    c = _conn()
+    if not c:
+        return {"available": False, "items": []}
+    w, s, e, n = bbox
+    if (e - w) * (n - s) > 4.0:
+        return {"available": True, "items": [], "zoom_in": True, "origin": _LOCAL.kind}
+    cond, args = ["latitud BETWEEN ? AND ?", "longitud BETWEEN ? AND ?"], [s, n, w, e]
+    if _LOCAL.kind == "completa":
+        cond += ["tipo_persona = 'Persona Juridica'", "estado_ruc = 'ACTIVO'"]
+        idx = "INDEXED BY ix_emp_mapa"
+    else:
+        idx = ""
+    if rubro:
+        cond.append("rubro_normalizado = ?")
+        args.append(rubro)
+    if comex:
+        cond.append("comercio_exterior IS NOT NULL")
+    sel = ", ".join(FIELDS[:16])
+    rows = c.execute(f"SELECT {sel} FROM empresa {idx} WHERE {' AND '.join(cond)} LIMIT ?", (*args, min(limit, 3000))).fetchall()
+    items = [dict(zip(FIELDS[:16], r)) for r in rows]
+    return {"available": True, "origin": _LOCAL.kind, "items": items, "truncated": len(items) >= min(limit, 3000),
+            "provenance": {"publisher": "SUNAT (padrón RUC) · Aduanet · sitios web declarados", "nature": "oficial",
+                           "geographic_level": "punto geocodificado (dirección fiscal)",
+                           "transformation": "Portal de Empresas local: geocodificación de la dirección fiscal; filtro Persona Jurídica activa"}}
+
+
+def ficha(ruc: str) -> dict | None:
+    if not re.fullmatch(r"20\d{9}", ruc or ""):
+        return None       # RUC 10 = persona natural: no se publica
+    c = _conn()
+    if not c:
+        return None
+    r = c.execute(f"SELECT {', '.join(FIELDS)} FROM empresa WHERE ruc = ?", (ruc,)).fetchone()
+    if not r:
+        return None
+    d = _row(r)
+    d["enlaces"] = {
+        "sunat": "https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp",
+        "oece": f"https://contratacionesabiertas.oece.gob.pe/proveedor/PE-RUC-{ruc}",
+        "buscar_web": "https://duckduckgo.com/?q=" + urllib.parse.quote(f'"{d["razon_social"]}" {ruc}'),
+    }
+    return d
+
+
+# ── contraste con la web pública ─────────────────────────────────────────────
+STOP = set("de la el los las y en del a por para con sin o u e al sus su se que como mas otros otras otro otra actividades "
+           "servicios servicio venta ventas por mayor menor n c p ncp".split())
+
+
+def _words(s: str) -> set[str]:
+    s = unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode().lower()
+    return {w for w in re.findall(r"[a-z]{4,}", s) if w not in STOP}
+
+
+def _safe_url(url: str) -> str:
+    if re.match(r"^[a-z][a-z0-9+-]*:", url or "", re.I) and not re.match(r"^https?://", url, re.I):
+        raise ValueError("Solo http/https")
+    if not re.match(r"^https?://", url or "", re.I):
+        url = "https://" + (url or "").strip()
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname or u.port not in (None, 80, 443):
+        raise ValueError("URL no válida")
+    try:
+        infos = socket.getaddrinfo(u.hostname, None)
+    except OSError as e:
+        raise ValueError("Dominio no resuelve") from e
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise ValueError("Destino no público")
+    return url
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _safe_url(newurl)              # cada salto también debe ser público
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def web_contrast(ruc: str) -> dict:
+    d = ficha(ruc)
+    if not d:
+        raise KeyError(ruc)
+    site = (d.get("sitio_web") or "").split()[0] if d.get("sitio_web") else ""
+    if not site:
+        return {"ruc": ruc, "sitio": None, "veredicto": "sin_web", "nota": "La empresa no declara sitio web en la base.",
+                "buscar": d["enlaces"]["buscar_web"]}
+    try:
+        url = _safe_url(site)
+    except ValueError as e:
+        return {"ruc": ruc, "sitio": site, "veredicto": "no_responde", "nota": f"Sitio declarado no consultable: {e}.",
+                "buscar": d["enlaces"]["buscar_web"]}
+    opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (MapaPeruAnalitico; contraste de rubro)"})
+    try:
+        with opener.open(req, timeout=12) as r:
+            raw = r.read(600_000)
+            final = r.geturl()
+    except Exception as e:  # noqa: BLE001
+        return {"ruc": ruc, "sitio": url, "veredicto": "no_responde", "nota": f"El sitio no respondió ({type(e).__name__}).",
+                "buscar": d["enlaces"]["buscar_web"]}
+    txt = raw.decode("utf-8", "ignore")
+    title = html.unescape(re.search(r"<title[^>]*>(.*?)</title>", txt, re.S | re.I).group(1).strip()) if re.search(r"<title", txt, re.I) else ""
+    m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)', txt, re.I)
+    desc = html.unescape(m.group(1).strip()) if m else ""
+    body = re.sub(r"<script.*?</script>|<style.*?</style>", " ", txt, flags=re.S | re.I)
+    body = html.unescape(re.sub(r"<[^>]+>", " ", body))
+    body = re.sub(r"\s+", " ", body)[:20000]
+    rubro_w = _words(f"{d.get('ciiu_descripcion')} {d.get('productos_servicios') or ''}")
+    web_w = _words(f"{title} {desc} {body}")
+    common = sorted(rubro_w & web_w)
+    ratio = len(common) / max(1, len(rubro_w))
+    name_ok = any(w in web_w for w in _words(d["razon_social"])) or ruc in body
+    verdict = "coincide" if ratio >= 0.4 and name_ok else "parcial" if ratio >= 0.15 or name_ok else "no_coincide"
+    return {"ruc": ruc, "sitio": final, "titulo": title[:160], "descripcion": desc[:300], "palabras_rubro": sorted(rubro_w)[:20],
+            "coincidencias": common[:20], "proporcion": round(ratio, 2), "menciona_empresa": name_ok, "ruc_en_web": ruc in body,
+            "veredicto": verdict, "naturaleza": "calculado",
+            "nota": "Comparación automática de palabras entre la actividad CIIU declarada en SUNAT y la portada pública del sitio.",
+            "buscar": d["enlaces"]["buscar_web"]}

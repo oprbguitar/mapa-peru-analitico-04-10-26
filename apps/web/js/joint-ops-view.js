@@ -38,6 +38,27 @@ function opsHtml(st) {
     ${sel ? editorHtml(st, sel) : ''}`
 }
 
+/** Objetivo simulado: dirección aproximada (OSM) + persona FICTICIA con documento SIM- (nunca un DNI real). */
+function targetHtml(o) {
+  const t = o.target
+  if (!t) return `<div class="jo-row"><button class="btn btn-ghost" type="button" data-act="sim-target" title="Dirección aproximada del punto y una persona ficticia para ensayar el operativo">Generar objetivo simulado</button></div>`
+  if (t.loading) return '<p class="loading">Generando objetivo simulado</p>'
+  if (t.error) return `<p class="note">${esc(t.error)}</p>`
+  const p = t.persona, d = t.direccion, di = t.distrito
+  return `<section class="jo-target" aria-label="Objetivo simulado">
+    <h3 class="jo-h">Objetivo simulado <small class="jo-demo">FICTICIO</small></h3>
+    <dl class="jo-tdl">
+      <dt>Dirección</dt><dd>${esc(d.direccion)}${d.urbanizacion ? ` · ${esc(d.urbanizacion)}` : ''}<small>${esc(d.fuente)} · aproximada</small></dd>
+      ${di ? `<dt>Distrito</dt><dd>${esc(di.n || '')} <small>UBIGEO ${esc(di.u || '')}</small></dd>` : ''}
+      <dt>Persona</dt><dd>${esc(p.nombre)} · ${p.edad} años<small>${esc(p.rol)}</small></dd>
+      <dt>Documento</dt><dd><b>${esc(p.documento)}</b><small>${esc(p.tipo_documento)}</small></dd>
+    </dl>
+    <p class="note">${esc(t.aviso)}</p>
+    <div class="jo-row"><button class="btn btn-ghost" type="button" data-act="sim-target" data-new="1">Otra persona ficticia</button>
+      <button class="btn btn-ghost" type="button" data-act="sim-target-clear">Quitar objetivo</button></div>
+  </section>`
+}
+
 function editorHtml(st, o) {
   const cat = st.catalog
   const inc = cat.incidents[o.incident] || {}
@@ -56,6 +77,7 @@ function editorHtml(st, o) {
       <label>Complejidad ×<input type="number" min="0.8" max="3" step="0.05" data-field="complexity" value="${o.complexity ?? inc.complexity}" title="Multiplica el traslado (acceso difícil, vías dañadas)"></label>
       <label>Ubicación<output>${fmt(o.lat, 4)}, ${fmt(o.lon, 4)}</output></label>
     </div>
+    ${targetHtml(o)}
     <h3 class="jo-h">Recursos <small>vehículos, personal, aeronaves, lanchas</small></h3>
     <div class="jo-row jo-add">
       <select id="jo-kind" aria-label="Tipo de recurso">${Object.entries(cat.kinds).map(([k, v]) => opt(k, `${SIGLA[k]} · ${v.label}`, st.kind)).join('')}</select>

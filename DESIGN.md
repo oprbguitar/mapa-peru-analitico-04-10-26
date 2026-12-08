@@ -188,3 +188,15 @@ dato validada en ambos modos con `validate_palette.js` (PASS).
 Se evaluaron tres estructuras: inspector sobre mapa con tiempo inferior, página analítica de tablas y lienzo a pantalla completa con modales. Se elige inspector + tiempo inferior porque mantiene la cartografía como contexto y conserva la arquitectura existente. Design-pick (`Mapa Perú Analítico El Niño 360`, dashboard) sugirió rail-workspace/bloque/acero-verde; se conserva rail-workspace y geometría de bloque, adaptando paleta y tipografía a los tokens HUD existentes por tratarse de un refinamiento expresamente solicitado. No se introduce otra identidad visual.
 
 Tipografía Space Grotesk / Noto Sans / Space Mono; superficies oscuras, cian para acciones y coral El Niño. Tokens de dimensiones temporales `--enso-*` en tokens.css antes de componer. Las fases no codifican un nivel oficial de riesgo. Las listas de episodios y eventos son desplazables; el inspector conserva navegación por teclado y estados selected/focus/disabled. En móvil el inspector tiene prioridad sobre la línea flotante para evitar interceptar sus controles; se vuelve al mapa mediante la pestaña Mapa. Movimiento reducido respetado. Cobertura visual requerida: 360, 768, 1280 y 1600 px. Capturas en output/e2e/enso360-*.png.
+
+## Perú 360 · 8 de diciembre de 2026
+
+- Módulo dentro de la identidad existente: tipografía Space Grotesk / Space Mono y fondo noche táctica.
+- `design-pick` propuso Source y grafito-naranja; se descartó para no romper la coherencia del producto. Queda registrado en design-log.
+- Acento `--p360-accent` (verde señal) y una familia `--p360-*` por categoría: cultura, Estado, seguridad, educación,
+  salud, minería, agua, energía, transporte, emergencia, conflicto, partido, empresa, tren, metro y futuro.
+  Máscara `--p360-mask` y alturas `--p360-bld-*`.
+- Pestañas en rejilla compacta, filas con chip de color y conteo, KPIs con la etiqueta de naturaleza del dato.
+- Estados hover, active y focus-visible. El barrido del radar y la animación de líneas se detienen con `prefers-reduced-motion`.
+- Responsive: ≤767 px apila el panel y ≥1600 px amplía la tipografía.
+- Objetivo simulado (Operativos): borde de acento y rótulo FICTICIO siempre visible.

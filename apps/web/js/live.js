@@ -53,7 +53,7 @@ function addTrafficFlow() {
   const width = ['interpolate', ['linear'], ['zoom'], 11, 1.6, 14, 3, 17, 5]
   const color = ['case', BUCKET.free, cssVar('--traffic-free'), BUCKET.slow, cssVar('--traffic-slow'), cssVar('--traffic-jam')]
   map.addLayer({ id: 'traffic-flow-base', type: 'line', source: 'traffic-flow', 'source-layer': 'Traffic flow', minzoom: 11, layout: { visibility: 'none', 'line-cap': 'round' },
-    filter: ['!=', ['get', 'road_closure'], true], paint: { 'line-color': color, 'line-width': ['*', 1.8, width], 'line-opacity': 0.28 } })
+    filter: ['!=', ['get', 'road_closure'], true], paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.9, 14, 5.4, 17, 9], 'line-opacity': 0.28 } })
   for (const b of ['free', 'slow', 'jam']) {
     map.addLayer({ id: `traffic-flow-${b}`, type: 'line', source: 'traffic-flow', 'source-layer': 'Traffic flow', minzoom: 11, layout: { visibility: 'none', 'line-cap': 'butt' },
       filter: ['all', ['!=', ['get', 'road_closure'], true], BUCKET[b]],

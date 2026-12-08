@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/modules.css">
   <link rel="stylesheet" href="css/joint-ops.css">
+  <link rel="stylesheet" href="css/peru360.css">
   <link rel="stylesheet" href="css/enso-workspace.css">
   <link rel="stylesheet" href="css/enso-timeline.css">
 </head>
@@ -32,6 +33,7 @@
     </form>
     <div class="modes" role="tablist" aria-label="Modo de trabajo" id="modes">
       <button type="button" role="tab" data-mode="mapa" aria-selected="true">Mapa</button>
+      <button type="button" role="tab" data-mode="peru360" aria-selected="false" title="Perú 360: capas nacionales, distrito y brechas, radar, redes, evacuación, trenes, empresas, 3D y CSV">Perú 360</button>
       <button type="button" role="tab" data-mode="patrones" aria-selected="false">Patrones</button>
       <button type="button" role="tab" data-mode="rutas" aria-selected="false">Rutas</button>
       <button type="button" role="tab" data-mode="ninio" aria-selected="false">El Niño</button>
@@ -39,7 +41,7 @@
       <button type="button" role="tab" data-mode="vuelos" aria-selected="false">Vuelos 3D</button>
       <button type="button" role="tab" data-mode="calle" aria-selected="false">Calle</button>
       <button type="button" role="tab" data-mode="operativos" aria-selected="false" title="Operativos conjuntos: varios operativos en paralelo con apoyos, rutas animadas, tiempos y costos">Operativos</button>
-      <button type="button" role="tab" data-mode="simular" aria-selected="false" hidden>Simular</button>
+      <button type="button" role="tab" data-mode="simular" aria-selected="false" hidden disabled title="Deshabilitado: en revisión">Simular</button>
     </div>
     <div class="live-strip" id="live-strip" aria-label="Estado de los proveedores en vivo"></div>
     <div class="top-actions">

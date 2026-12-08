@@ -52,6 +52,8 @@ BASE_TILE_RX = re.compile(r"^/tiles/base/([a-z0-9]{1,12})/(\d{1,2})/(\d{1,7})/(\
 IMAGE_TILE_RX = re.compile(r"^/api/v1/imagery/tiles/([A-Za-z0-9_]{1,80})/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$")
 CLOUD_TILE_RX = re.compile(r"^/api/v1/intel/weather/clouds/tiles/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$")
 STREET_IMAGE_RX = re.compile(r"^/api/v1/street/image/(\d{1,30})$")
+OVERLAY_RX = re.compile(r"^/api/v1/intel/overlays/([a-z_]{2,32})/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$")
+BUILDINGS_RX = re.compile(r"^/api/v1/intel/buildings/(\d{1,2})/(\d{1,7})/(\d{1,7})\.pbf$")
 STREET_TILE_RX = re.compile(r"^/api/v1/street/tiles/(\d{1,2})/(\d{1,7})/(\d{1,7})\.pbf$")
 
 
@@ -199,6 +201,16 @@ class Handler(BaseHTTPRequestHandler):
                 from ..weather import clouds
                 data = api._provider_call(clouds.tile, *map(int, m.groups()), api._one(query, "time"), api._one(query, "key") == "1")
                 return self._send(200, data, "image/png", "max-age=600", compress=False)
+            m = OVERLAY_RX.fullmatch(path)
+            if m:
+                from ..map import overlays
+                data = api._provider_call(overlays.tile, m[1], *map(int, m.groups()[1:]))
+                return self._send(200, data, "image/png", "max-age=86400", compress=False) if data else self._send(204, b"", "image/png")
+            m = BUILDINGS_RX.fullmatch(path)
+            if m:
+                from ..map import buildings
+                data = api._provider_call(buildings.tile, *map(int, m.groups()))
+                return self._send(200, data, "application/x-protobuf", "max-age=604800", compress=False) if data else self._send(204, b"", "application/x-protobuf")
             m = STREET_IMAGE_RX.fullmatch(path)
             if m:
                 from ..live import street_imagery

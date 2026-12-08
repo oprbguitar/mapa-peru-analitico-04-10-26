@@ -94,6 +94,12 @@ def route_get(path: str, q: dict):
         from ..simulation import joint_ops
         if p[2] == "catalog":
             return joint_ops.catalog()
+        if p[2] == "target":
+            from ..simulation import sim_target
+            try:
+                return sim_target.target(float(_one(q, "lat")), float(_one(q, "lon")), (_one(q, "salt") or "")[:40])
+            except (TypeError, ValueError) as e:
+                raise ApiError(400, f"lat y lon numéricos dentro del Perú: {e}")
         cats = [c for c in (_one(q, "cat") or "").split(",") if c] or None
         try:
             if p[2] == "facilities":
@@ -184,6 +190,9 @@ def route_get(path: str, q: dict):
     if p == ["intel", "weather", "clouds"]:
         from ..weather import clouds
         return _provider_call(clouds.manifest)
+    if p and p[:2] == ["intel", "peru360"] or p[:2] == ["intel", "overlays"] or p[:2] == ["intel", "companies"] or \
+            p[:2] == ["intel", "buildings"]:
+        return _peru360_get(p, q)
     if p == ["map", "base"]:
         return ADAPTER.load_base_map()
     if p[:2] == ["map", "resolve"]:
@@ -671,6 +680,72 @@ def _provider_call(fn, *args, **kwargs):
         raise ApiError(400, str(exc)) from exc
     except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as exc:
         raise ApiError(502, "La fuente no respondió. Reintenta o reduce el área seleccionada.") from exc
+
+
+_P360_ROUTE_CACHE: dict = {}
+
+
+def _p360_route(a: str, b: str, profile: str) -> dict:
+    """Ruta a pie o en vehículo (OSRM público de FOSSGIS); sin servicio → línea recta rotulada."""
+    import json as _json
+    import math as _math
+    import urllib.parse as _up
+    from ..sources.harvester import http_get
+    pa, pb = [float(v) for v in a.split(",")], [float(v) for v in b.split(",")]
+    if len(pa) != 2 or len(pb) != 2 or not all(-82 < v[0] < -68 and -19 < v[1] < 1 for v in (pa, pb)):
+        raise ValueError("a y b = lon,lat dentro del Perú")
+    prof = {"foot": "routed-foot/route/v1/foot", "car": "routed-car/route/v1/driving"}.get(profile)
+    if not prof:
+        raise ValueError("profile = foot | car")
+    key = (round(pa[0], 5), round(pa[1], 5), round(pb[0], 5), round(pb[1], 5), profile)
+    if key in _P360_ROUTE_CACHE:
+        return _P360_ROUTE_CACHE[key]
+    url = f"https://routing.openstreetmap.de/{prof}/{pa[0]},{pa[1]};{pb[0]},{pb[1]}?" + _up.urlencode({"overview": "full", "geometries": "geojson"})
+    try:
+        d = _json.loads(http_get(url, timeout=20, retries=1, min_interval=0.5))
+        r = d["routes"][0]
+        out = {"coords": r["geometry"]["coordinates"], "km": round(r["distance"] / 1000, 2), "min": round(r["duration"] / 60, 1),
+               "engine": "OSRM (routing.openstreetmap.de)", "kind": "calculado", "profile": profile}
+    except Exception:  # noqa: BLE001
+        km = 6371 * 2 * _math.asin(_math.sqrt(_math.sin(_math.radians(pb[1] - pa[1]) / 2) ** 2 + _math.cos(_math.radians(pa[1])) *
+                                             _math.cos(_math.radians(pb[1])) * _math.sin(_math.radians(pb[0] - pa[0]) / 2) ** 2))
+        out = {"coords": [pa, pb], "km": round(km, 2), "min": round(km / (4.5 if profile == "foot" else 30) * 60, 1),
+               "engine": "línea recta (servicio de rutas no disponible)", "kind": "estimacion", "profile": profile}
+    if len(_P360_ROUTE_CACHE) > 500:
+        _P360_ROUTE_CACHE.clear()
+    _P360_ROUTE_CACHE[key] = out
+    return out
+
+
+def _peru360_get(p, q):
+    """Perú 360: capas oficiales por tesela, edificios 3D y empresas (personas jurídicas)."""
+    from ..analytics import companies
+    from ..map import buildings, overlays
+    if p == ["intel", "peru360"]:
+        return {"overlays": overlays.catalog(), "companies": companies.status(),
+                "buildings": {"tiles": "/api/v1/intel/buildings/{z}/{x}/{y}.pbf", "layer": "PER", "minzoom": 14, "maxzoom": 15},
+                "provenance": registry.provenance("osm_peru_pbf", "defensoria_conflictos", "cgr_obras_paralizadas",
+                                                  "ingemmet_cartera_minera", "ingemmet_geocatmin", "minam_geoservidor",
+                                                  "gfw_tree_loss", "isric_soilgrids", "vida_buildings", "empresas_local")}
+    if p == ["intel", "overlays"]:
+        return {"items": overlays.catalog()}
+    if p == ["intel", "peru360", "route"]:
+        return _provider_call(_p360_route, _one(q, "a", ""), _one(q, "b", ""), _one(q, "profile", "foot"))
+    if p == ["intel", "buildings"]:
+        return _provider_call(buildings.info)
+    if p == ["intel", "companies"]:
+        bbox = [float(v) for v in (_one(q, "bbox") or "").split(",")]
+        if len(bbox) != 4:
+            raise ApiError(400, "bbox=oeste,sur,este,norte")
+        return _provider_call(companies.in_bbox, bbox, _one(q, "rubro"), _one(q, "comex") == "1", _int(q, "limit", 1500))
+    if len(p) == 3 and p[:2] == ["intel", "companies"]:
+        d = companies.ficha(p[2])
+        if not d:
+            raise ApiError(404, "Empresa no disponible (solo personas jurídicas con RUC 20)")
+        return d | {"provenance": registry.provenance("empresas_local")}
+    if len(p) == 4 and p[:2] == ["intel", "companies"] and p[3] == "web":
+        return _provider_call(companies.web_contrast, p[2])
+    raise ApiError(404, "ruta no encontrada")
 
 
 def _territorial_get(p, q):

@@ -87,6 +87,18 @@
   --ops-f-hospital: #ff8787; --ops-f-salud: #8fd19e; --ops-f-bomberos: #ff6b2b; --ops-f-aeropuerto: #e6f1f7;
   --ops-f-puerto: #22d3c5; --ops-f-base_militar: #a9e34b; --ops-f-base_naval: #4dd4e8; --ops-f-mercado: #ffa94d;
   --ops-op-1: #ff5c6c; --ops-op-2: #4dabf7; --ops-op-3: #3ddc84; --ops-op-4: #ffa630; --ops-op-5: #b197fc; --ops-op-6: #22d3c5;
+  /* Perú 360: una familia de color por grupo de capas (no son colores normativos de señalización) */
+  --p360-accent: #7cf29a; --p360-accent-ink: #04160a; --p360-accent-dim: rgba(124, 242, 154, .14);
+  --p360-cultura: #f4a261; --p360-estado: #4dabf7; --p360-seguridad: #3d8bfd; --p360-educacion: #b197fc;
+  --p360-salud: #ff8787; --p360-mineria: #e0a458; --p360-agua: #38c6f4; --p360-energia: #ffd43b;
+  --p360-transporte: #e6f1f7; --p360-emergencia: #3ddc84; --p360-conflicto: #ff5c6c; --p360-partido: #f783ac;
+  --p360-empresa: #22d3c5; --p360-rail: #ff922b; --p360-metro: #f06595; --p360-future: #a9e34b; --p360-mask: rgba(5, 8, 12, .22);
+  --p360-bld-low: #2a3b4c; --p360-bld-mid: #3e6a8a; --p360-bld-high: #7fc8f8;
+  /* subdivisiones del territorio elegido: 10 tonos vivos distinguibles entre vecinos (no codifican magnitud) */
+  --p360-sub-1: #ff6b6b; --p360-sub-2: #ffd43b; --p360-sub-3: #51cf66; --p360-sub-4: #4dabf7; --p360-sub-5: #cc5de8;
+  --p360-sub-6: #ff922b; --p360-sub-7: #20c997; --p360-sub-8: #f06595; --p360-sub-9: #94d82d; --p360-sub-10: #748ffc;
+  /* edificios 3D «neón»: bajo → alto */
+  --p360-neon-1: #22d3ee; --p360-neon-2: #a78bfa; --p360-neon-3: #f472b6; --p360-neon-4: #fbbf24; --p360-neon-5: #fef08a;
   --ops-op-7: #f783ac; --ops-op-8: #ffd43b; --ops-op-9: #a9e34b; --ops-op-10: #74c0fc; --ops-op-11: #ff8787; --ops-op-12: #e599f7;
 
   /* tipografía */

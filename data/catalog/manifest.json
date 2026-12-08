@@ -10,6 +10,20 @@
     "status": "ok",
     "transform": "Subconjunto apn.ports de OCE/FEDTID (APN carga/TEU + WPI posición y UN/LOCODE)."
   },
+  "cgr_obras_paralizadas": {
+    "checksum": "d986bc0f8cc963e3468f0acdadfd522678680475207117c15c53b590081205a3",
+    "last_downloaded": "2026-12-07T23:38:17-0500",
+    "normalized_path": "apps/web/data/peru360/obras_paralizadas.json",
+    "raw_path": "data\\raw\\cgr_obras_paralizadas\\2026-12-07\\obras_paralizadas_dic2025.pdf",
+    "status": "ok"
+  },
+  "defensoria_conflictos": {
+    "checksum": "23293813fe4c98be7b258ecd5891a2450327887b3152de1a1fd7b1148cc7c905",
+    "last_downloaded": "2026-12-07T23:38:17-0500",
+    "normalized_path": "apps/web/data/peru360/conflictos.json",
+    "raw_path": "data\\raw\\defensoria_conflictos\\2026-12-07\\RCS_272_octubre_2026.html",
+    "status": "ok"
+  },
   "desinventar_per": {
     "checksum": "6423141fd05b9abbca174ca519ef88ede5e25aa80975919203da8a11886b2b41",
     "coverage_end": "2015",
@@ -80,6 +94,13 @@
     "normalized_path": "data/parquet/poblacion.parquet",
     "status": "ok",
     "transform": "Valor único por UBIGEO y año; departamento 15 (Lima) = Lima Metropolitana + Región Lima."
+  },
+  "ingemmet_cartera_minera": {
+    "checksum": "f0f7f3ed338d16ad47a62a483c07abc1f8b9ce7714e521ec6ac0cbbdfc2dee00",
+    "last_downloaded": "2026-12-07T23:38:17-0500",
+    "normalized_path": "apps/web/data/peru360/proyectos_mineros.json",
+    "raw_path": "data\\raw\\ingemmet_cartera_minera\\2026-12-07\\cartera_proyectos.json",
+    "status": "ok"
   },
   "limites_inei": {
     "checksum": "6e919eeb4d32a0752f0e2e18d51302f4bcd617e5ea7cca99fc2833a094c6a11d",

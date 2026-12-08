@@ -71,3 +71,15 @@ Consultar el apartado «El Niño 360» de DOCUMENTACION.md para uso y límites. 
 - ✅ Leyendas ocultables (mar NASA solo a pedido, leyenda flotante del Niño costero) e interruptor «Mapa de color».
 - ✅ Nubes NOAA con clave de brillo y bucle horario; tráfico TomTom vectorial animado; radios del Perú y lanzamientos (GOdEyes).
 - ⬜ De GOdEyes aún sin equivalente peruano verificado: CCTV públicas, radar meteorológico, receptores locales ADS-B/AIS, voz ampliada.
+
+## Perú 360 · 8 de diciembre de 2026
+
+Entregado: modo Perú 360 (capas OSM nacionales, capas oficiales, distrito y brechas, radar, redes, evacuación, trenes y
+corredores futuros, empresas con contraste web, 3D, exportación) y objetivo simulado ficticio en Operativos.
+
+Pendiente:
+- Locales partidarios del ROP/JNE (hoy solo hay 22 en OSM). El portal no ofrece descarga abierta estable.
+- Zonas de vida (Holdridge) y decretos regionales de ZEE en texto. Hoy la ZEE es la capa ráster del MINAM.
+- Conflictos multirregionales sin ubicar (6). Obras paralizadas por distrito cuando la CGR publique ese nivel.
+- Datos abiertos de datosabiertos.gob.pe: su API CKAN no respondía (404) durante la entrega.
+- Altura real de los edificios (LiDAR o catastro) en lugar de la estimada por área.

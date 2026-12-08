@@ -234,3 +234,9 @@ body.jo-on .map-toast { bottom: calc(var(--jo-body-bottom) + var(--sp-6)); }
 .jo-danger { color: var(--danger); }
 .jo-danger:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .jo-demo { font: 700 var(--fs-caption) var(--font-mono); color: var(--ops-accent); text-transform: uppercase; letter-spacing: .06em; }
+/* objetivo simulado: persona FICTICIA, documento SIM- */
+.jo-target { border-left: 2px solid var(--ops-accent); padding-left: var(--sp-3); margin-block: var(--sp-3); }
+.jo-tdl { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-2); }
+.jo-tdl dt { font: 700 var(--fs-caption) var(--font-mono); text-transform: uppercase; color: var(--ink-muted); }
+.jo-tdl dd { margin: 0; }
+.jo-tdl dd small { display: block; color: var(--ink-muted); }

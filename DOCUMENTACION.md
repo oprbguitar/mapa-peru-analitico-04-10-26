@@ -1,5 +1,52 @@
 # Documentación — Mapa Perú Analítico
 
+## Perú 360: mapa operativo nacional · 8 de diciembre de 2026
+
+Modo nuevo **Perú 360** (segundo botón de la barra) con diez pestañas. Lleva a todo el país lo que DepLima / Lima Digital
+hacía para Lima. «Simular» quedó **oculto y deshabilitado** («en revisión»), porque era la opción que aún no funcionaba.
+
+| Pestaña | Qué hace | Naturaleza del dato |
+|---|---|---|
+| Capas | 24 capas nacionales: huacas (3 171), museos, cultura, monumentos, parques (5 459), Estado, municipios, justicia, penales (97), **locales de partidos políticos** (22 en OSM), embajadas, bomberos, policía (1 470), universidades (445), institutos, hospitales (3 740), minas (1 438), represas (2 075), energía, aeropuertos (147), estaciones, puertos, refugios; líneas de tren y metro | En vivo de tercero (OSM, PBF Geofabrik del 11-oct-2026) |
+| Oficial | Conflictos sociales (Defensoría, Reporte N.° 272, oct. 2026: 88 casos ubicados por distrito o departamento, 6 multirregionales sin ubicar); obras paralizadas por departamento (CGR, a dic. 2025: 2 416); cartera de proyectos mineros (INGEMMET, 158); 23 capas ráster oficiales: catastro minero, REINFO, pasivos, lotes petroleros, SoilGrids (carbono, pH, arcilla), geología, fallas, peligros, volcanes, hidrogeología, deforestación (GFW), ANP, cobertura vegetal, ecosistemas, clima, heladas, **ZEE**, comunidades, reservas indígenas, arqueología y huella humana | Dato oficial |
+| Territorio | Elige **Departamento, Provincia o Distrito** (botones o listas encadenadas) y haz clic en el mapa: se colorea solo ese territorio y, opcionalmente, cada una de sus provincias o distritos con un color distinto y su nombre. La ficha suma ascendentemente los distritos (nunca reparte) y sus subdivisiones se pueden abrir con un clic | Oficial, calculado o estimación |
+| Distrito | Clic en el mapa: delimita el distrito (exterior atenuado) y arma una ficha con población, denuncias 2025 y tasa, empresas activas por rubro, **brechas** (comisaría, hospital, bomberos, colegio, municipio, refugio, con el más cercano), inventario y CSV | Oficial, calculado o estimación, según la cifra |
+| Radar y zonas | Radar de entidades cercanas con barrido animado y enlaces; zona por polígono (doble clic para cerrar) con inventario | Calculado |
+| Redes | Redes de universidades, comisarías, penales y minería (árbol de expansión mínima + k vecinos) con listado | Calculado |
+| Evacuar | Ruta a pie o en vehículo hasta el refugio o la salida más cercana (OSRM); radio de impacto | Calculado; si no hay servicio de rutas, línea recta rotulada como estimación |
+| Trenes | Red ferroviaria y metro existentes y **corredores futuros simulados** entre aeropuertos (MST + enlace a la estación existente más cercana a 150 km o menos) | Proyección (no es un proyecto oficial) |
+| Empresas | Personas jurídicas (solo RUC 20) a la vista con rubro, CIIU y comercio exterior; **contraste con su web**: coincide / parcial / no coincide / sin web / no responde | Dato oficial (SUNAT) + calculado |
+| 3D | Edificios extruidos (VIDA Google+Microsoft+OSM, PMTiles por rangos) en estilos **Neón por altura**, **Arcoíris** o **Sobrio**, que brotan desde el suelo y admiten vuelo en órbita; altura estimada en pisos de 3 m según el área de la huella; terreno y **línea de visión** entre dos puntos | Estimación |
+| Exportar | CSV nacional por distrito, CSV de las capas activas, de obras, de conflictos y de proyectos mineros (UTF-8 con BOM) | — |
+
+**Operativos**: cada operativo puede **generar un objetivo simulado**, compuesto por:
+- la dirección aproximada del punto (OSM Nominatim o, si no responde, el distrito INEI);
+- una **persona ficticia** con documento `SIM-XXXXXX`. Ese formato no es el de un DNI de 8 dígitos y nunca coincide con uno real.
+
+No se consulta RENIEC ni ninguna base de personas. `D:\databases\people` **no se integró**: es una base privada de
+personas reales, y AGENTS.md prohíbe el ranking y la exposición de personas.
+
+### Cómo regenerar los datos
+
+```powershell
+python scripts/build_peru360.py            # PBF OSM → apps/web/data/peru360/*.json (≈7 min, requiere pyosmium)
+python scripts/build_peru360_oficial.py    # Defensoría, CGR, INGEMMET (registra en el catálogo; --offline usa data/raw)
+python scripts/build_empresas_mapa.py      # extracto data/normalized/empresas_mapa.sqlite (solo RUC 20 activos)
+python scripts/build_empresas_distrito.py  # conteo por distrito y rubro
+```
+
+`PI_EMPRESAS_DB` apunta a la base completa local (si no existe, se usa el extracto de 3 458 empresas con señales).
+`PI_BUILDINGS_PMTILES` cambia la fuente de edificios. Los overlays y los edificios pasan por un proxy con lista blanca y
+caché de 7 días en `data/cache/`.
+
+**Límites**:
+- Los puntos de OSM tienen cobertura desigual, y «sin registro» puede ser un faltante en OSM.
+- Las obras paralizadas solo existen por departamento, porque la CGR no publica el detalle distrital y no se reparten (regla 3).
+- La altura de los edificios es estimada.
+- Los corredores de tren son una simulación.
+
+Verificación: 218 pruebas (`tests/test_peru360.py` nuevo), `design-lint` APROBADO.
+
 ## Leyendas ocultables, nubes y tráfico animados e integraciones de GOdEyes · 2 de noviembre de 2026
 
 | Pedido | Resultado |

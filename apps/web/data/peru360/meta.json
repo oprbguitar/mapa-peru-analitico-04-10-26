@@ -1,0 +1,157 @@
+{
+ "fuente": "OpenStreetMap — extracto Geofabrik peru-latest.osm.pbf",
+ "licencia": "ODbL 1.0 © colaboradores de OpenStreetMap",
+ "url": "https://download.geofabrik.de/south-america/peru.html",
+ "archivo_fecha": "2026-10-11",
+ "procesado": "2026-12-07",
+ "sha256": "6c61882ebd86dcf85cc1003ff7fc2be85452d9032e25131a7f4ce12e9d97b754",
+ "naturaleza": "en vivo de tercero (ubicación aproximada)",
+ "transformacion": "pyosmium: clasificación por etiquetas, centroide de áreas, deduplicación ~100 m, punto-en-polígono distrital INEI; líneas simplificadas Douglas-Peucker (~25 m).",
+ "capas": {
+  "huacas": {
+   "g": "Cultura e historia",
+   "t": "Huacas y sitios arqueológicos",
+   "n": 3171,
+   "con_nombre": 1607
+  },
+  "museos": {
+   "g": "Cultura e historia",
+   "t": "Museos",
+   "n": 369,
+   "con_nombre": 354
+  },
+  "cultura": {
+   "g": "Cultura e historia",
+   "t": "Centros culturales, teatros y bibliotecas",
+   "n": 766,
+   "con_nombre": 766
+  },
+  "monumentos": {
+   "g": "Cultura e historia",
+   "t": "Monumentos e iglesias históricas",
+   "n": 464,
+   "con_nombre": 401
+  },
+  "parques": {
+   "g": "Cultura e historia",
+   "t": "Parques y áreas verdes con nombre",
+   "n": 5459,
+   "con_nombre": 5459
+  },
+  "gobierno": {
+   "g": "Estado",
+   "t": "Entidades del Estado (ministerios, sedes, oficinas públicas)",
+   "n": 1329,
+   "con_nombre": 1281
+  },
+  "municipios": {
+   "g": "Estado",
+   "t": "Municipalidades",
+   "n": 1107,
+   "con_nombre": 1027
+  },
+  "justicia": {
+   "g": "Estado",
+   "t": "Poder Judicial, fiscalías y juzgados",
+   "n": 369,
+   "con_nombre": 362
+  },
+  "penales": {
+   "g": "Estado",
+   "t": "Establecimientos penitenciarios",
+   "n": 97,
+   "con_nombre": 95
+  },
+  "partidos": {
+   "g": "Estado",
+   "t": "Locales de partidos políticos (declarados en OSM)",
+   "n": 22,
+   "con_nombre": 20
+  },
+  "embajadas": {
+   "g": "Estado",
+   "t": "Embajadas y consulados",
+   "n": 97,
+   "con_nombre": 96
+  },
+  "bomberos": {
+   "g": "Seguridad",
+   "t": "Compañías de bomberos",
+   "n": 226,
+   "con_nombre": 218
+  },
+  "policia": {
+   "g": "Seguridad",
+   "t": "Comisarías y sedes policiales",
+   "n": 1470,
+   "con_nombre": 1358
+  },
+  "universidades": {
+   "g": "Educación",
+   "t": "Universidades",
+   "n": 445,
+   "con_nombre": 434
+  },
+  "institutos": {
+   "g": "Educación",
+   "t": "Institutos y escuelas superiores",
+   "n": 685,
+   "con_nombre": 652
+  },
+  "colegios": {
+   "g": "Educación",
+   "t": "Colegios (solo conteo por distrito)",
+   "n": 79698,
+   "con_nombre": 78329
+  },
+  "hospitales": {
+   "g": "Salud",
+   "t": "Hospitales y clínicas",
+   "n": 3740,
+   "con_nombre": 3605
+  },
+  "minas": {
+   "g": "Minería y energía",
+   "t": "Minas, canteras y unidades mineras",
+   "n": 1438,
+   "con_nombre": 970
+  },
+  "represas": {
+   "g": "Minería y energía",
+   "t": "Represas y embalses",
+   "n": 2075,
+   "con_nombre": 138
+  },
+  "energia": {
+   "g": "Minería y energía",
+   "t": "Centrales eléctricas",
+   "n": 205,
+   "con_nombre": 116
+  },
+  "aeropuertos": {
+   "g": "Transporte",
+   "t": "Aeropuertos y aeródromos",
+   "n": 147,
+   "con_nombre": 139
+  },
+  "estaciones": {
+   "g": "Transporte",
+   "t": "Estaciones de tren y metro",
+   "n": 159,
+   "con_nombre": 142
+  },
+  "puertos": {
+   "g": "Transporte",
+   "t": "Puertos y terminales",
+   "n": 14,
+   "con_nombre": 12
+  },
+  "refugios": {
+   "g": "Emergencia",
+   "t": "Puntos de reunión y zonas seguras",
+   "n": 67,
+   "con_nombre": 4
+  }
+ },
+ "lineas": 3396
+}

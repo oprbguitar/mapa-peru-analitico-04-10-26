@@ -566,6 +566,16 @@ function addOp(lngLat) {
   else status('Operativo creado con la plantilla de intervención. Ajusta sus recursos y pulsa <b>Calcular</b>.')
 }
 
+async function loadTarget(o, salt) {
+  o.target = { loading: true }
+  renderLeft()
+  try {
+    const t = await getJSON(`/api/v1/intel/ops/target?lat=${o.lat}&lon=${o.lon}&salt=${encodeURIComponent(salt)}`)
+    o.target = { ...t, salt }
+  } catch (e) { o.target = { error: `No se pudo generar el objetivo simulado: ${e.message}` } }
+  if (selOp() === o) renderLeft()
+}
+
 function select(id) {
   st.sel = id
   st.near = null
@@ -694,6 +704,8 @@ function onClick(e) {
     case 'sel-op': select(b.dataset.id); { const op = selOp(); if (op && !b.closest('.jo-left')) map.flyTo({ center: [op.lon, op.lat], zoom: Math.max(map.getZoom(), 12), duration: reduced() ? 0 : 800 }) } break
     case 'fly-op': map.flyTo({ center: [o.lon, o.lat], zoom: Math.max(map.getZoom(), 13), duration: reduced() ? 0 : 800 }); break
     case 'fit': fitAll(); break
+    case 'sim-target': if (o) loadTarget(o, b.dataset.new ? Date.now().toString(36) : (o.target?.salt || '')); break
+    case 'sim-target-clear': if (o) { delete o.target; renderLeft() } break
     case 'del-op':
       st.plan.operations = st.plan.operations.filter((x) => x.id !== b.dataset.id)
       st.sel = st.plan.operations[0]?.id || null
