@@ -8,6 +8,7 @@ import { cssVar, esc, fmt, getJSON, kindBadge, postJSON, toast } from './util.js
 import { dtg, utm } from './sim-tactical.js'
 import { PHASE, PRESETS, SIGLA, clock, demoPlan, fmtT, kmBetween, prepareUnits, soles } from './joint-ops-model.js'
 import { FAC_GLYPH, boardHtml, ganttHtml, leftHtml, logHtml, snapshot } from './joint-ops-view.js'
+import { PRESS_CASES, pressPlan } from './joint-ops-press.js'
 import { drawBase, exportCsv, exportJson, readPlanFile, snapshotPng, startRecording } from './joint-ops-media.js'
 
 const LIB_KEY = 'jo.library.v1'
@@ -704,6 +705,7 @@ function onClick(e) {
     case 'sel-op': select(b.dataset.id); { const op = selOp(); if (op && !b.closest('.jo-left')) map.flyTo({ center: [op.lon, op.lat], zoom: Math.max(map.getZoom(), 12), duration: reduced() ? 0 : 800 }) } break
     case 'fly-op': map.flyTo({ center: [o.lon, o.lat], zoom: Math.max(map.getZoom(), 13), duration: reduced() ? 0 : 800 }); break
     case 'fit': fitAll(); break
+    case 'press': { const c = PRESS_CASES.find((x) => x.id === b.dataset.id); if (c) { st.tab = 'ops'; loadPlan(pressPlan(c)); toast(`Caso cargado: ${c.title}. Es una reconstrucción simulada.`) } break }
     case 'sim-target': if (o) loadTarget(o, b.dataset.new ? Date.now().toString(36) : (o.target?.salt || '')); break
     case 'sim-target-clear': if (o) { delete o.target; renderLeft() } break
     case 'del-op':

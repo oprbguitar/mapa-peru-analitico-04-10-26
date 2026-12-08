@@ -19,7 +19,7 @@ import { initPlaces, toggleEmergencias, toggleSede, toggleServicio, toggleVias }
 import { bindRail, bindRailView, renderKindKey, renderRail, setLiveMeta, showThematic, thematicChips } from './rail.js'
 import { pickHandler as routePick, plan as planRoute, renderRoutes, setEndpoint } from './routes.js'
 import { draw, initTimeline, setNote, syncPresets } from './timeline.js'
-import { esc, getJSON, postJSON, setState, state, toast } from './util.js'
+import { esc, getJSON, onState, postJSON, setState, state, toast } from './util.js'
 import { bindRadarButton, isRadarOn, radarClick } from './comisaria-radar.js'
 import { initVision, openCameras, pickHandler as visionPick, refreshLayer as refreshCameras } from './vision.js'
 import { bindSuggested, loadCatalog, setOverlay, setOverlayOpacity, setPointMode, weatherAt } from './weather.js'
@@ -268,11 +268,31 @@ function paintGi(d) {
 }
 
 function renderCleanPanel() {
-  document.getElementById('panel-body').innerHTML = `<h2>Mapa limpio</h2>
-    <p class="note">Busca un distrito, provincia o lugar arriba, o haz clic en el mapa para ver su ficha.
-    Las capas (denuncias, clima, vuelos, antenas) se activan solo desde <b>Capas</b>.</p>`
+  const go = (m, extra = '') => `data-go="${m}"${extra}`
+  document.getElementById('panel-body').innerHTML = `<h2>Bienvenido</h2>
+    <p class="note">Cada departamento tiene un color propio solo para orientarte; no representa cifras. Busca un lugar arriba
+    o usa estos accesos directos a lo nuevo:</p>
+    <ol class="start-steps">
+      <li><button type="button" class="btn" ${go('peru360', ' data-tab="distrito"')}>Colorear un departamento, provincia o distrito</button>
+        <small>Abre <b>Perú 360 → Territorio</b>. Eliges el nivel, haces clic en el mapa o usas las listas, y se colorea con su ficha.</small></li>
+      <li><button type="button" class="btn" ${go('peru360', ' data-tab="capas"')}>Capas nacionales y oficiales</button>
+        <small>Abre <b>Perú 360 → Capas</b> y <b>Oficial</b>: huacas, parques, comisarías, penales, minería, conflictos, obras paralizadas, ZEE.</small></li>
+      <li><button type="button" class="btn" ${go('peru360', ' data-tab="d3"')}>Edificios 3D de colores</button>
+        <small>Abre <b>Perú 360 → 3D</b>. Acerca el mapa a una ciudad (nivel 14) y elige Neón o Arcoíris.</small></li>
+      <li><button type="button" class="btn" ${go('operativos', ' data-jotab="lib"')}>Operativos con casos reales de prensa</button>
+        <small>Abre <b>Operativos → Guardados</b> y carga un caso; luego <b>Calcular</b> y <b>Reproducir</b>.</small></li>
+    </ol>
+    <p class="note">La capa temática de denuncias se enciende con <b>Capa temática</b> en el panel <b>Capas</b>.</p>`
   document.getElementById('layer-title').innerHTML = ''
+  document.getElementById('panel-body').onclick = async (e) => {
+    const b = e.target.closest('[data-go]')
+    if (!b) return
+    await setMode(b.dataset.go)
+    if (b.dataset.tab) document.querySelector(`[data-tab="${b.dataset.tab}"]`)?.click()
+    if (b.dataset.jotab) setTimeout(() => document.querySelector(`.jo-tabs [data-tab="${b.dataset.jotab}"]`)?.click(), 600)
+  }
 }
+const syncStart = () => import('./start-view.js').then((x) => x.showStart(mode === 'mapa' && state.hideChoropleth)).catch(() => {})
 
 async function setMode(m) {
   hideImagery()
@@ -299,6 +319,7 @@ async function setMode(m) {
   }
   mode = m
   document.body.dataset.mode = m
+  syncStart()
   if (m !== 'ninio') { closeStory(); unmountEnsoWorkspace(); import('./enso-explain.js').then((x) => x.stopExplain()); import('./nino-costero.js').then((x) => x.unmountNinoCostero()) }
   ensoChoro = false
   if (mediaModes.includes(m)) {
@@ -442,6 +463,7 @@ async function onView(kind, value) {
   else if (kind === 'choro') {
     state.hideChoropleth = !state.hideChoropleth
     showLevel(state.level)
+    syncStart()
     if (!state.hideChoropleth) loadChoropleth()
   } else if (kind === 'exag') setExaggeration(value)
   else if (kind === 'choroOpacity') setChoroplethOpacity(value)
@@ -687,6 +709,8 @@ async function boot() {
   mapStartup.then(initImagery).catch((error) => console.error(error))
   mapStartup.then(initNotifications).catch(() => {})
   mapStartup.then(initCinematic).catch(() => {})
+  mapStartup.then(() => { syncStart(); onState((p) => { if ('hideChoropleth' in p) syncStart() })
+    if (mode === 'mapa' && state.hideChoropleth && !document.getElementById('panel-body').textContent.trim()) renderCleanPanel() }).catch(() => {})
   initUsers()
   // el laboratorio de simulación solo existe en la instalación local
   // «Simular» queda deshabilitado (en revisión): no se muestra ni en la instalación local.

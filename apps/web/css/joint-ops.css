@@ -240,3 +240,8 @@ body.jo-on .map-toast { bottom: calc(var(--jo-body-bottom) + var(--sp-6)); }
 .jo-tdl dt { font: 700 var(--fs-caption) var(--font-mono); text-transform: uppercase; color: var(--ink-muted); }
 .jo-tdl dd { margin: 0; }
 .jo-tdl dd small { display: block; color: var(--ink-muted); }
+.jo-press { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: var(--sp-2); }
+.jo-press li { display: flex; align-items: center; gap: var(--sp-2); }
+.jo-press .jo-op { flex: 1; }
+.jo-pressbox { border-left: 2px solid var(--ops-accent); padding: var(--sp-2) var(--sp-3); margin-block: var(--sp-2); }
+.jo-pressbox small { color: var(--ink-muted); }

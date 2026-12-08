@@ -89,3 +89,13 @@
 .p360-sw { flex: none; width: var(--sp-3); height: var(--sp-3); border-radius: 2px; background: var(--c); }
 @media (max-width: 767px) { .p360-tpick { grid-template-columns: 1fr; } .p360-kids { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .p360-kids button { transition: none; } }
+/* panel de bienvenida: accesos directos numerados */
+.start-steps { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-3); }
+.start-steps li { display: grid; gap: var(--sp-1); }
+.start-steps .btn { justify-self: start; text-align: left; }
+.start-steps small { color: var(--ink-soft); }
+/* pirámide del padrón local */
+.p360-pyr td { white-space: nowrap; }
+.p360-bar { display: inline-block; height: var(--sp-2); width: calc(var(--w) * 0.6); margin-right: var(--sp-1); vertical-align: middle; border-radius: 1px; }
+.p360-bar.m { background: var(--p360-sub-4); }
+.p360-bar.f { background: var(--p360-sub-8); }

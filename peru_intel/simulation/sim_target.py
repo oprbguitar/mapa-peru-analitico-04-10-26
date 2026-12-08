@@ -85,6 +85,14 @@ def target(lat: float, lon: float, salt: str = "", online: bool = True) -> dict:
         "aviso": "Objetivo SIMULADO para ensayo de operativos. La persona y su documento son FICTICIOS; "
                  "no provienen de RENIEC ni de ninguna base de personas. La dirección es aproximada.",
     }
+    try:
+        from . import is_local
+        from ..local import people_local
+        if is_local() and people_local.available():
+            c = people_local.streets_near(lat, lon, 200, 4)
+            out["calle"] = {k: c.get(k) for k in ("vias", "cruce", "frente", "manzana_lote", "postal")}
+    except Exception:  # noqa: BLE001
+        pass
     if len(_CACHE) > 500:
         _CACHE.clear()
     _CACHE[key] = out

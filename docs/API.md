@@ -125,6 +125,10 @@ BUDGET_DENIED · DEADLINE_EXCEEDED · PROVIDER_UNAVAILABLE · OUTPUT_INVALID · 
 | GET | `/api/v1/intel/buildings` · `/buildings/{z}/{x}/{y}.pbf` | Edificios VIDA (PMTiles v3, capa `PER`, z0–15). |
 | GET | `/api/v1/intel/companies?bbox=o,s,e,n&rubro=&comex=1&limit=` | Personas jurídicas activas a la vista (si el área supera 4 grados², `zoom_in`). |
 | GET | `/api/v1/intel/companies/{ruc}` · `/{ruc}/web` | Ficha (solo `20\d{9}`) y contraste del rubro con su web (protegido contra SSRF; no sigue redirecciones a destinos privados). |
+| GET | `/api/v1/local/people/status` | Estado del padrón local (archivos presentes, `local`). |
+| GET | `/api/v1/local/street?lat=&lon=&r=250` | **Solo local.** Vías, cruce, puerta estimada, casas numeradas, manzana/lote, código postal y agregados de la calle. |
+| GET | `/api/v1/local/people/district?ubigeo=` | **Solo local.** Agregados del padrón por distrito y pirámide provincial (supresión menor que 10). |
+| GET | `/api/v1/local/people/ruc10?dep=&prov=&dist=&limit=` | **Solo local.** RUC 10 con distrito asignado: conteo por estado y activos (sin contactos). |
 | GET | `/api/v1/intel/ops/target?lat=&lon=&salt=` | Objetivo simulado: dirección aproximada (OSM) + persona **FICTICIA** con documento `SIM-XXXXXX`; `kind: simulacion`. |
 
 ## Operativos conjuntos (en línea y local)

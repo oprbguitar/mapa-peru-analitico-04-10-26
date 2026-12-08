@@ -1,5 +1,25 @@
 # Documentación — Mapa Perú Analítico
 
+## Inicio con color, casos de prensa, proximidad de calle y padrón local · 8 de diciembre de 2026
+
+**Cómo acceder (botones del panel «Bienvenido» al abrir el mapa):**
+1. **Colorear un departamento, provincia o distrito**: abre Perú 360 → Territorio.
+2. **Capas nacionales y oficiales**: abre Perú 360 → Capas y Oficial.
+3. **Edificios 3D de colores**: abre Perú 360 → 3D. Acerca el mapa a nivel 14.
+4. **Operativos con casos reales de prensa**: abre Operativos → Guardados.
+
+| Pedido | Resultado |
+|---|---|
+| El inicio se veía feo | Al abrir, cada departamento tiene un color de orientación con su nombre (no codifica cifras) y el panel **Bienvenido** muestra accesos directos. Se oculta al activar una capa temática o al cambiar de modo. |
+| Simulaciones con casos reales de prensa | Operativos → Guardados → **Casos reales de prensa**: 6 casos con su nota (Caretas, Correo, RPP, El Peruano), entre ellos Titanic 2026, Los Letales del Norte, Cuentas del miedo, Los Gotas del Callao, Centinela de Hierro (Pataz) y Lima Este. La fecha, las entidades, los efectivos, los inmuebles, los detenidos y los lugares salen de la nota. El punto exacto (centroide del distrito o sede OSM), la hora y la dotación por punto son **supuestos**. Sin nombres de personas. |
+| Proximidad de calle bien detallada (solo en esta PC) | Perú 360 → Radar y zonas → **▦ Calle**: vías a menos de 250 m con su distancia, cruce más cercano, número de puerta frente al punto (casa OSM o interpolado), puertas numeradas cercanas, manzana/lote, código postal y agregados del padrón por calle. El objetivo simulado de Operativos también lo incluye. |
+| Integrar `D:\databases\people` (solo local) | Se usa **solo como direcciones y estadística agregada**: registros, calles y direcciones por distrito, calles con más registros, pirámide de nacimientos por provincia y conteos por calle, con supresión de valores menores que 10. **No** se leen la tabla `residente`, los índices de DNI, nombres, familias ni homónimos, y no hay conteos por puerta: ningún resultado identifica a una persona. Ruta `PI_PEOPLE_DIR`; endpoints `/api/v1/local/*` con 403 en línea. |
+| Integrar RUC 10 (solo local) | Territorio → ficha del distrito: RUC 10 con distrito asignado (conteo por estado y lista de activos con actividad y dirección fiscal, sin teléfonos, correos ni representantes). La base local no trae coordenadas ni distrito para la mayoría de los 15,4 millones de RUC 10, por eso no aparecen como puntos. En línea: 403. |
+
+Verificación: 222 pruebas, `design-lint` APROBADO; en el navegador se comprobaron el inicio coloreado, el caso «Cuentas del miedo»
+(10 puntos), la calle en Av. José Pardo (cruce con Elías Aguirre a 14 m, puerta ≈615 y código postal 15074) y la ficha de
+Miraflores con el padrón local y los RUC 10.
+
 ## Perú 360: mapa operativo nacional · 8 de diciembre de 2026
 
 Modo nuevo **Perú 360** (segundo botón de la barra) con diez pestañas. Lleva a todo el país lo que DepLima / Lima Digital
@@ -23,8 +43,8 @@ hacía para Lima. «Simular» quedó **oculto y deshabilitado** («en revisión�
 - la dirección aproximada del punto (OSM Nominatim o, si no responde, el distrito INEI);
 - una **persona ficticia** con documento `SIM-XXXXXX`. Ese formato no es el de un DNI de 8 dígitos y nunca coincide con uno real.
 
-No se consulta RENIEC ni ninguna base de personas. `D:\databases\people` **no se integró**: es una base privada de
-personas reales, y AGENTS.md prohíbe el ranking y la exposición de personas.
+La persona del objetivo es siempre ficticia. `D:\databases\people` se usa solo en local, como calles y estadística
+agregada (ver la sección del 8 de diciembre). Nunca para identificar o ubicar a una persona.
 
 ### Cómo regenerar los datos
 

@@ -1,5 +1,6 @@
 // Operativos conjuntos — vistas (HTML como texto; los eventos se delegan en joint-ops.js con data-act).
 import { esc, fmt, kindBadge } from './util.js'
+import { pressHtml } from './joint-ops-press.js'
 import { PHASE, PRIORITY, SIGLA, clock, costAt, fmtDur, fmtT, soles, unitState } from './joint-ops-model.js'
 
 const opColor = (n) => `var(--ops-op-${((n - 1) % 12) + 1})`
@@ -19,6 +20,7 @@ export function leftHtml(st) {
 
 function opsHtml(st) {
   const ops = st.plan.operations
+  const pr = st.plan.press
   const cat = st.catalog
   const sel = ops.find((o) => o.id === st.sel)
   return `<div class="jo-row">
@@ -27,6 +29,8 @@ function opsHtml(st) {
         : '<button class="btn btn-ghost" type="button" data-act="demo" title="Agrega cuatro operativos simultáneos en Lima, Callao, Iquitos y Piura">Ejemplo</button>'}
       ${ops.length ? '<button class="btn btn-ghost jo-danger" type="button" data-act="clear-ops" title="Quita todos los operativos del plan">Limpiar todo</button>' : ''}
     </div>
+    ${pr ? `<div class="jo-pressbox"><b>Caso de prensa (simulado)</b> · ${esc(pr.medio)} · ${esc(pr.date)}<br><small>${esc(pr.entidades)}</small><br>
+      <small>Reportado: ${Object.entries(pr.reportado).map(([k, v]) => `${esc(k)} ${esc(String(v))}`).join(' · ')}</small> · <a class="jo-link" href="${pr.src}" target="_blank" rel="noopener noreferrer">nota</a></div>` : ''}
     ${ops.length ? `<ol class="jo-oplist">${ops.map((o) => {
       const r = st.result?.operations.find((x) => x.id === o.id)
       return `<li><button type="button" class="jo-op" data-act="sel-op" data-id="${o.id}" aria-pressed="${o.id === st.sel}">
@@ -50,6 +54,11 @@ function targetHtml(o) {
     <dl class="jo-tdl">
       <dt>Dirección</dt><dd>${esc(d.direccion)}${d.urbanizacion ? ` · ${esc(d.urbanizacion)}` : ''}<small>${esc(d.fuente)} · aproximada</small></dd>
       ${di ? `<dt>Distrito</dt><dd>${esc(di.n || '')} <small>UBIGEO ${esc(di.u || '')}</small></dd>` : ''}
+      ${t.calle?.frente ? `<dt>Puerta</dt><dd>${esc(t.calle.frente.calle)} ${esc(t.calle.frente.numero)}<small>${esc(t.calle.frente.metodo)}</small></dd>` : ''}
+      ${t.calle?.vias?.length ? `<dt>Calles</dt><dd>${t.calle.vias.map((v) => `${esc(v.nombre)} · ${fmt(v.m, 0)} m`).join('<br>')}</dd>` : ''}
+      ${t.calle?.cruce ? `<dt>Cruce</dt><dd>con ${esc(t.calle.cruce.con)} · ${fmt(t.calle.cruce.m, 0)} m</dd>` : ''}
+      ${t.calle?.manzana_lote ? `<dt>Mz/Lote</dt><dd>Mz ${esc(t.calle.manzana_lote.manzana)} · Lt ${esc(t.calle.manzana_lote.lote)}</dd>` : ''}
+      ${t.calle?.postal ? `<dt>Postal</dt><dd>${esc(t.calle.postal)}</dd>` : ''}
       <dt>Persona</dt><dd>${esc(p.nombre)} · ${p.edad} años<small>${esc(p.rol)}</small></dd>
       <dt>Documento</dt><dd><b>${esc(p.documento)}</b><small>${esc(p.tipo_documento)}</small></dd>
     </dl>
@@ -75,7 +84,7 @@ function editorHtml(st, o) {
       <label>Inicio (T+ min)<input type="number" min="0" max="1440" step="5" data-field="start" value="${o.start || 0}"></label>
       <label>En sitio (min)<input type="number" min="5" max="1440" step="5" data-field="onsite" value="${o.onsite ?? inc.onsite}" title="Supuesto de la incidencia: ${inc.onsite} min"></label>
       <label>Complejidad ×<input type="number" min="0.8" max="3" step="0.05" data-field="complexity" value="${o.complexity ?? inc.complexity}" title="Multiplica el traslado (acceso difícil, vías dañadas)"></label>
-      <label>Ubicación<output>${fmt(o.lat, 4)}, ${fmt(o.lon, 4)}</output></label>
+      <label>Ubicación<output>${fmt(o.lat, 4)}, ${fmt(o.lon, 4)}${o.origen ? `<small> · ${esc(o.origen)}</small>` : ''}</output></label>
     </div>
     ${targetHtml(o)}
     <h3 class="jo-h">Recursos <small>vehículos, personal, aeronaves, lanchas</small></h3>
@@ -157,7 +166,7 @@ function hypoHtml(st) {
 }
 
 function libHtml(st) {
-  return `<h3 class="jo-h">Guardar y abrir</h3>
+  return `${pressHtml(esc)}<h3 class="jo-h">Guardar y abrir</h3>
     <div class="jo-grid"><label>Nombre del plan<input class="jo-in" data-pfield="name" value="${esc(st.plan.name)}" maxlength="80"></label></div>
     <div class="jo-row"><button class="btn btn-primary" type="button" data-act="save">Guardar en este navegador</button>
       <button class="btn" type="button" data-act="export-json">Descargar plan (.json)</button>

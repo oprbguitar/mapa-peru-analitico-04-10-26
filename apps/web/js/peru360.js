@@ -46,6 +46,7 @@ const st = {
 async function meta() {
   if (!st.meta) st.meta = await getJSON(BASE + 'meta.json')
   if (!st.api) st.api = await getJSON('/api/v1/intel/peru360').catch(() => ({ overlays: [], companies: { available: false } }))
+  if (st.local === undefined) st.local = await getJSON('/api/v1/local/people/status').then((x) => !!(x.local && x.available)).catch(() => false)
   return st.meta
 }
 async function layerRows(id) {
@@ -128,6 +129,11 @@ function ensureLayers() {
   map.addLayer({ id: 'p360-net-l', type: 'line', source: 'p360-net', paint: { 'line-color': ['get', 'color'], 'line-width': 1.4, 'line-opacity': 0.55 } })
   map.addLayer({ id: 'p360-net-pulse', type: 'line', source: 'p360-net', paint: { 'line-color': ['get', 'color'], 'line-width': 2.6, 'line-dasharray': [0, 4, 3] } })
   map.addLayer({ id: 'p360-radar-links-l', type: 'line', source: 'p360-radar-links', paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-dasharray': [1, 1.5] } })
+  map.addLayer({ id: 'p360-radar-links-p', type: 'circle', source: 'p360-radar-links', filter: ['==', '$type', 'Point'],
+    paint: { 'circle-radius': ['match', ['get', 'k'], 'centro', 7, 'cruce', 6, 4], 'circle-color': ['coalesce', ['get', 'color'], cssVar('--p360-accent')], 'circle-stroke-color': cssVar('--void'), 'circle-stroke-width': 1.5 } })
+  map.addLayer({ id: 'p360-radar-links-t', type: 'symbol', source: 'p360-radar-links', filter: ['all', ['==', '$type', 'Point'], ['has', 'name']], layout: { 'text-field': ['get', 'name'], 'text-font': textFont(),
+    'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'symbol-placement': 'point', 'text-optional': true },
+    paint: { 'text-color': cssVar('--ink'), 'text-halo-color': cssVar('--void'), 'text-halo-width': 1.5 } })
   map.addLayer({ id: 'p360-evac-l', type: 'line', source: 'p360-evac', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': 5, 'line-opacity': 0.9 } })
   map.addLayer({ id: 'p360-evac-flow', type: 'line', source: 'p360-evac', paint: { 'line-color': cssVar('--ink'), 'line-width': 2, 'line-dasharray': [0, 4, 3] } })
@@ -136,7 +142,7 @@ function ensureLayers() {
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['match', ['get', 'big'], 1, 5, 2.4], 10, ['match', ['get', 'big'], 1, 8, 4.5], 15, 8],
     'circle-color': ['get', 'color'], 'circle-stroke-width': 1, 'circle-stroke-color': cssVar('--inst-ring'), 'circle-opacity': 0.92 } })
   map.addLayer({ id: 'p360-comp-c', type: 'circle', source: 'p360-comp', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 7],
-    'circle-color': ['match', ['get', 'comex'], 1, cssVar('--p360-empresa'), cssVar('--ink-soft')], 'circle-stroke-width': 1, 'circle-stroke-color': cssVar('--inst-ring') } })
+    'circle-color': ['case', ['==', ['get', 'nat'], 1], cssVar('--p360-partido'), ['==', ['get', 'comex'], 1], cssVar('--p360-empresa'), cssVar('--ink-soft')], 'circle-stroke-width': 1, 'circle-stroke-color': cssVar('--inst-ring') } })
   map.addLayer({ id: 'p360-pts-t', type: 'symbol', source: 'p360-pts', minzoom: 11, layout: { 'text-field': ['get', 'name'], 'text-font': textFont(),
     'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 10 },
   paint: { 'text-color': cssVar('--ink'), 'text-halo-color': cssVar('--void'), 'text-halo-width': 1.4 } })
@@ -376,6 +382,8 @@ async function selectDistrict(lngLat, feat = null) {
   map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, duration: reduced() ? 0 : 900, pitch: 40 })
   const box = st.root?.querySelector('#p360-dist')
   if (box) box.innerHTML = distHtml(st.dist)
+  const extra = (await localDistrictHtml(u)) + (await ruc10Html(f.properties))
+  if (extra && st.dist?.u === u) { st.dist.local = extra; const b2 = st.root?.querySelector('#p360-dist .p360-actions'); b2?.insertAdjacentHTML('beforebegin', extra) }
 }
 function distHtml(d) {
   const p = d.f.properties
@@ -400,6 +408,7 @@ function distHtml(d) {
     ${d.emp ? `<h4>Empresas por rubro ${kindBadge('oficial', 'SUNAT')}</h4><table class="p360-table"><tbody>${Object.entries(d.emp.rubros).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([r, n]) => `<tr><td>${esc(r)}</td><td>${fmt(n)}</td></tr>`).join('')}
       <tr><td>Con comercio exterior</td><td>${fmt(d.emp.comex)}</td></tr></tbody></table>` : ''}
     ${d.conf.length ? `<h4>Conflictos sociales ${kindBadge('oficial', 'Defensoría')}</h4><ul class="p360-gaps">${d.conf.map((c) => `<li><b>${esc(c.n)}</b> · ${esc(c.tipo)} · ${esc(c.fase)}</li>`).join('')}</ul>` : ''}
+    ${d.local || ''}
     <div class="p360-actions"><button class="btn" type="button" data-act="dist-csv">Exportar CSV del distrito</button>
       <button class="btn btn-ghost" type="button" data-act="dist-clear">Quitar delimitación</button></div></article>`
 }
@@ -409,6 +418,58 @@ async function empDistrito() {
   return st.empDist || null
 }
 
+// ── proximidad de calle (solo instalación local: OSM derivado + agregados del padrón) ──
+async function streetAt(lngLat) {
+  const box = st.root.querySelector('#p360-street-out')
+  if (box) box.innerHTML = '<p class="loading">Analizando la calle</p>'
+  const d = await getJSON(`/api/v1/local/street?lat=${lngLat.lat.toFixed(6)}&lon=${lngLat.lng.toFixed(6)}&r=250`).catch((e) => ({ error: e.message }))
+  if (!box) return
+  if (d.error || !d.available) { box.innerHTML = `<p class="note">${esc(d.error || 'Sin datos de calles en esta instalación.')}</p>`; return }
+  box.innerHTML = streetHtml(d)
+  const feats = [{ type: 'Feature', geometry: { type: 'Point', coordinates: [d.lon, d.lat] }, properties: { k: 'centro', name: 'Punto', color: cssVar('--p360-accent') } }]
+  for (const v of d.vias.slice(0, 4)) feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[d.lon, d.lat], v.punto] }, properties: { k: 'via', name: `${v.nombre} · ${fmt(v.m, 0)} m`, color: cssVar('--p360-sub-4') } })
+  if (d.cruce) feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: d.cruce.punto }, properties: { k: 'cruce', name: `Cruce con ${d.cruce.con}`, color: cssVar('--p360-sub-2') } })
+  for (const h of d.casas.slice(0, 6)) feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: h.punto }, properties: { k: 'casa', name: `N.° ${h.numero}`, color: cssVar('--p360-sub-8') } })
+  setData('p360-radar-links', feats)
+  map.easeTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 17), duration: reduced() ? 0 : 600 })
+}
+export function streetHtml(d) {
+  const f = d.frente, c = d.calle_padron, ml = d.manzana_lote
+  return `<article class="p360-card"><h3>${f ? `${esc(f.calle)} ${esc(f.numero)}` : esc(d.vias[0]?.nombre || 'Sin vía cercana')}
+      <small>${f ? esc(f.metodo) : ''}${d.postal ? ` · código postal ${esc(d.postal)}` : ''}</small></h3>
+    <table class="p360-table"><tbody>
+      ${d.vias.map((v) => `<tr><td>${esc(v.nombre)} <small>${esc(v.clase)}</small></td><td>${fmt(v.m, 0)} m</td></tr>`).join('')}
+      ${d.cruce ? `<tr><td>Cruce más cercano: con ${esc(d.cruce.con)}</td><td>${fmt(d.cruce.m, 0)} m</td></tr>` : ''}
+      ${ml ? `<tr><td>Manzana ${esc(ml.manzana)} · lote ${esc(ml.lote)} ${ml.sector ? `· ${esc(ml.sector)}` : ''}</td><td>${fmt(ml.m, 0)} m</td></tr>` : ''}
+    </tbody></table>
+    ${d.casas.length ? `<h4>Puertas numeradas cerca ${kindBadge('vivo_tercero', 'OSM')}</h4><p class="note">${d.casas.map((h) => `${esc(h.calle)} ${esc(String(h.numero))} (${fmt(h.m, 0)} m)`).join(' · ')}</p>` : ''}
+    ${c ? `<h4>Calle en el padrón local ${kindBadge('calculado', 'agregado')}</h4><p class="note">${esc(c.nombre)}: ${esc(String(c.registros))} registros en ${esc(String(c.direcciones))} direcciones${c.numeracion ? `, numeración ${c.numeracion[0]}–${c.numeracion[1]}` : ''}. ${esc(c.nota)}</p>` : ''}
+    <p class="note">${esc(d.fuente)} · solo en esta PC.</p></article>`
+}
+async function ruc10Html(p) {
+  if (!st.local) return ''
+  const d = await getJSON(`/api/v1/local/people/ruc10?dep=${encodeURIComponent(p.d || '')}&prov=${encodeURIComponent(p.p || '')}&dist=${encodeURIComponent(p.n || '')}&limit=60`).catch(() => null)
+  if (!d) return ''
+  const tot = Object.values(d.por_estado).reduce((a, b) => a + b, 0)
+  return `<h4>RUC 10 · personas naturales con negocio ${kindBadge('oficial', 'SUNAT')} <small>solo en esta PC</small></h4>
+    <p class="note">${fmt(tot)} con distrito asignado (${Object.entries(d.por_estado).slice(0, 4).map(([k, v]) => `${esc(k)}: ${fmt(v)}`).join(' · ')}). ${esc(d.nota)}</p>
+    ${d.activos.length ? `<table class="p360-table"><tbody>${d.activos.slice(0, 25).map((r) => `<tr><td>${esc(r.nombre_comercial || r.nombre)}<small> · ${esc(r.actividad || r.rubro || 'sin rubro')}</small><br><small>${esc(r.direccion_fiscal || '')}</small></td><td>${esc(r.ruc)}</td></tr>`).join('')}</tbody></table>` : ''}`
+}
+async function localDistrictHtml(u) {
+  if (!st.local) return ''
+  const d = await getJSON(`/api/v1/local/people/district?ubigeo=${u}`).catch(() => null)
+  if (!d?.found) return ''
+  const pyr = Object.entries(d.piramide_provincia.por_decada_nacimiento).filter(([k]) => +k.slice(0, 4) >= 1930)
+  const mx = Math.max(1, ...pyr.map(([, v]) => Math.max(v.hombres, v.mujeres)))
+  return `<h4>Padrón local ${kindBadge('calculado', 'agregado')} <small>solo en esta PC</small></h4>
+    <div class="p360-kpis"><div><span class="label">Registros con domicilio aquí</span><b>${typeof d.registros === 'number' ? fmt(d.registros) : esc(String(d.registros))}</b></div>
+      <div><span class="label">Calles</span><b>${fmt(d.calles)}</b></div><div><span class="label">Direcciones</span><b>${typeof d.direcciones === 'number' ? fmt(d.direcciones) : esc(String(d.direcciones))}</b></div></div>
+    <p class="note">Calles con más registros: ${d.calles_top.slice(0, 6).map((c) => `${esc(c.nombre)} (${esc(String(c.registros))})`).join(' · ')}</p>
+    <h4>Nacimientos por década · provincia ${esc(d.piramide_provincia.provincia)}</h4>
+    <table class="p360-table p360-pyr"><tbody>${pyr.map(([k, v]) => `<tr><td>${esc(k)}</td><td><span class="p360-bar m" style="--w:${(v.hombres / mx * 100).toFixed(1)}%"></span>${fmt(v.hombres)}</td><td><span class="p360-bar f" style="--w:${(v.mujeres / mx * 100).toFixed(1)}%"></span>${fmt(v.mujeres)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">${esc(d.nota)} La pirámide es de la provincia: el agregado no baja a distrito y no se reparte.</p>`
+}
+
 // ── radar de entidades cercanas y selección de zonas ──────────────────────────
 function tabRadar() {
   const cats = Object.entries(st.meta.capas).filter(([id]) => id !== 'colegios')
@@ -416,7 +477,9 @@ function tabRadar() {
     <b>Zona</b>: dibuja un polígono (clic por vértice, doble clic para cerrar) y obtén el inventario de lo que queda dentro.</p>
     <div class="p360-seg" role="group" aria-label="Herramienta"><button type="button" class="btn ${st.tool === 'radar' ? '' : 'btn-ghost'}" data-act="tool-radar">◎ Radar</button>
       <button type="button" class="btn ${st.tool === 'zone' ? '' : 'btn-ghost'}" data-act="tool-zone">⬠ Zona</button>
+      ${st.local ? `<button type="button" class="btn ${st.tool === 'street' ? '' : 'btn-ghost'}" data-act="tool-street" title="Calle, cruce, número de puerta, manzana, lote y código postal">▦ Calle</button>` : ''}
       <button type="button" class="btn btn-ghost" data-act="radar-clear">Limpiar</button></div>
+    <div id="p360-street-out"></div>
     <label class="field"><span>Radio máximo (km)</span><input type="number" id="p360-rmax" min="1" max="200" value="${st.rmax || 10}"></label>
     <fieldset class="p360-group"><legend>Tipos a buscar</legend><div class="p360-chips">${cats.map(([id, v]) => `<label class="p360-chip"><input type="checkbox" data-rcat="${id}" ${(st.rcats || new Set(['policia', 'hospitales', 'bomberos', 'justicia', 'gobierno', 'municipios', 'penales', 'universidades'])).has(id) ? 'checked' : ''}><span style="--c:${colorOf(id)}">${esc(v.t.split(' (')[0])}</span></label>`).join('')}</div></fieldset>
     <div id="p360-radar-out"></div>`
@@ -582,8 +645,11 @@ async function drawTrains() {
 // ── empresas ──────────────────────────────────────────────────────────────────
 function tabEmpresas() {
   const s = st.api.companies || {}
-  return `<p class="note">${s.available ? `Origen: base ${esc(s.origin)}. ` : 'Base de empresas no disponible en este servidor. '}Solo personas jurídicas
-    activas (RUC 20) geolocalizadas por su domicilio fiscal; nunca datos de personas naturales. Acerca el mapa (nivel 12+) para cargar.</p>
+  const nat = st.comp.naturalAllowed
+  return `<p class="note">${s.available ? `Origen: base ${esc(s.origin)}. ` : 'Base de empresas no disponible en este servidor. '}Contribuyentes activos
+    geolocalizados por su domicilio fiscal (padrón SUNAT). ${nat ? 'En el mapa: personas jurídicas (RUC 20).' : 'En línea solo personas jurídicas (RUC 20).'}
+    Nunca teléfonos, correos ni representantes. Acerca el mapa (nivel 12+) para cargar.</p>
+    ${nat ? '<p class="note">Los <b>RUC 10</b> de tu base no traen coordenadas: los ves en <b>Territorio</b>, en la ficha de cada distrito.</p>' : ''}
     <label class="p360-row"><input type="checkbox" id="p360-comex"><span>Solo con comercio exterior (importa/exporta)</span></label>
     <div id="p360-comp-out"></div><div id="p360-comp-card"></div>`
 }
@@ -593,10 +659,12 @@ async function loadCompanies() {
   if (map.getZoom() < 12) { setData('p360-comp', []); if (out) out.innerHTML = '<p class="note">Acerca el mapa para ver empresas.</p>'; return }
   const b = map.getBounds()
   const comex = st.root.querySelector('#p360-comex')?.checked ? '&comex=1' : ''
-  const d = await getJSON(`/api/v1/intel/companies?bbox=${b.getWest().toFixed(4)},${b.getSouth().toFixed(4)},${b.getEast().toFixed(4)},${b.getNorth().toFixed(4)}${comex}`).catch(() => null)
+  const tipo = `&tipo=${st.comp.tipo || 'juridica'}`
+  const d = await getJSON(`/api/v1/intel/companies?bbox=${b.getWest().toFixed(4)},${b.getSouth().toFixed(4)},${b.getEast().toFixed(4)},${b.getNorth().toFixed(4)}${comex}${tipo}`).catch(() => null)
   if (!d?.available) { if (out) out.innerHTML = '<p class="note">Sin base de empresas en este servidor.</p>'; return }
+  if (d.natural_allowed && !st.comp.naturalAllowed) { st.comp.naturalAllowed = true; if (st.tab === 'empresas') { setTab('empresas'); return } }
   st.comp.items = d.items
-  setData('p360-comp', d.items.map((e) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [e.longitud, e.latitud] }, properties: { ruc: e.ruc, comex: e.comercio_exterior ? 1 : 0, name: e.razon_social } })))
+  setData('p360-comp', d.items.map((e) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [e.longitud, e.latitud] }, properties: { ruc: e.ruc, comex: e.comercio_exterior ? 1 : 0, nat: e.tipo === 'natural' ? 1 : 0, name: e.razon_social } })))
   const rub = groupBy(d.items, (e) => e.rubro_normalizado || 'Sin rubro')
   if (out) out.innerHTML = `<p class="note">${fmt(d.items.length)} empresas en la vista${d.truncated ? ' (tope alcanzado: acerca más)' : ''} ${kindBadge('oficial', 'SUNAT')}</p>
     <table class="p360-table"><tbody>${[...rub].sort((a, b) => b[1].length - a[1].length).slice(0, 10).map(([r, l]) => `<tr><td>${esc(r)}</td><td>${l.length}</td></tr>`).join('')}</tbody></table>`
@@ -835,6 +903,7 @@ async function onClick(e) {
   }
   if (act === 'bld-grow') { if (!st.bld) { setBuildings(true); setTab('d3') } else growBuildings() }
   if (act === 'bld-orbit') { if (!st.bld) { setBuildings(true); setTab('d3') } orbit(!st.orbit) }
+  if (act === 'tool-street') { st.tool = 'street'; setTab('radar'); st.tool = 'street'; toast('Clic en el punto exacto: se describe la calle con detalle') }
   if (act === 'tool-sight') { st.tool = 'sight'; st.sight = []; toast('Marca el observador en el mapa'); if (!map.getTerrain()) document.getElementById('btn-3d')?.click() }
   if (act === 'sight-clear') { st.sight = []; setData('p360-sight', []) }
   if (act === 'csv-national') return csvNational()
@@ -851,6 +920,7 @@ async function onChange(e) {
   if (t.dataset.tr) { st.trains[t.dataset.tr] = t.checked; drawTrains() }
   if (t.id === 'p360-railcost') { st.trains.cost = Number(t.value) || 25; drawTrains() }
   if (t.id === 'p360-comex') loadCompanies()
+  if (t.id === 'p360-ctipo') { st.comp.tipo = t.value; loadCompanies() }
   if ('bld' in t.dataset) setBuildings(t.checked)
   if (t.dataset.bldstyle) { st.bldStyle = t.value; if (st.bld) { setBuildings(false); setBuildings(true) } }
   if (t.dataset.tsel) { if (t.value) selectByUbigeo(t.dataset.tsel, t.value); else if (t.dataset.tsel !== 'departamento') selectByUbigeo(t.dataset.tsel === 'distrito' ? 'provincia' : 'departamento', (st.terr?.u || st.dist?.u || '').slice(0, t.dataset.tsel === 'distrito' ? 4 : 2)) }
@@ -875,6 +945,7 @@ export function onMapClick(e) {
   }
   if (st.tool === 'evac') { evacuateFrom(e.lngLat); return true }
   if (st.tool === 'sight') { sightClick(e.lngLat); return true }
+  if (st.tool === 'street') { streetAt(e.lngLat); return true }
   if (hit.length) return true
   if (st.tool === 'dist' || st.tab === 'capas' || st.tab === 'oficial') { selectAt(e.lngLat); if (st.tab !== 'distrito') setTab('distrito'); return true }
   return true

@@ -90,6 +90,24 @@ def route_get(path: str, q: dict):
     if p == ["meta", "models"]:
         from ..ai import model_keys
         return model_keys.public()
+    if p[:2] == ["local", "people"] or p == ["local", "street"]:
+        from ..local import people_local
+        if p == ["local", "people", "status"]:
+            return people_local.status() | {"local": simulation.is_local()}
+        _local_only()
+        try:
+            if p == ["local", "street"]:
+                return people_local.streets_near(float(_one(q, "lat")), float(_one(q, "lon")), float(_one(q, "r", 250) or 250))
+            if p == ["local", "people", "ruc10"]:
+                from ..analytics import companies
+                return companies.naturals_in_district(_one(q, "dep") or "", _one(q, "prov") or "", _one(q, "dist") or "", _int(q, "limit", 150))
+            if p == ["local", "people", "district"]:
+                return people_local.district_stats(_one(q, "ubigeo") or "")
+        except PermissionError as e:
+            raise ApiError(403, str(e))
+        except (TypeError, ValueError) as e:
+            raise ApiError(400, str(e))
+        raise ApiError(404, "ruta no encontrada")
     if p[:2] == ["intel", "ops"] and len(p) == 3:
         from ..simulation import joint_ops
         if p[2] == "catalog":
@@ -737,11 +755,11 @@ def _peru360_get(p, q):
         bbox = [float(v) for v in (_one(q, "bbox") or "").split(",")]
         if len(bbox) != 4:
             raise ApiError(400, "bbox=oeste,sur,este,norte")
-        return _provider_call(companies.in_bbox, bbox, _one(q, "rubro"), _one(q, "comex") == "1", _int(q, "limit", 1500))
+        return _provider_call(companies.in_bbox, bbox, _one(q, "rubro"), _one(q, "comex") == "1", _int(q, "limit", 1500), _one(q, "tipo") or "juridica")
     if len(p) == 3 and p[:2] == ["intel", "companies"]:
         d = companies.ficha(p[2])
         if not d:
-            raise ApiError(404, "Empresa no disponible (solo personas jurídicas con RUC 20)")
+            raise ApiError(404, "Empresa no disponible (en línea solo RUC 20; RUC 10 solo en la instalación local)")
         return d | {"provenance": registry.provenance("empresas_local")}
     if len(p) == 4 and p[:2] == ["intel", "companies"] and p[3] == "web":
         return _provider_call(companies.web_contrast, p[2])

@@ -4,7 +4,9 @@ Orígenes, en orden:
 1. Base completa local (`PI_EMPRESAS_DB` o D:\\databases\\portal\\empresas_full.db) — todas las personas jurídicas con coordenadas.
 2. Extracto publicado `data/normalized/empresas_mapa.sqlite` (comercio exterior, web propia, ≥ 20 trabajadores o entidad pública).
 
-Nunca se devuelve información de personas naturales (ni representantes, ni teléfonos o correos).
+En línea solo personas jurídicas (RUC 20). En la instalación LOCAL, con la base completa del propietario, también
+RUC 10 (persona natural con negocio): RUC, nombre o razón, rubro, dirección fiscal y estado del padrón SUNAT.
+Nunca se devuelven teléfonos, correos, WhatsApp, redes ni representantes.
 «Contrastar con la web»: descarga la portada pública declarada por la empresa y compara su texto con el rubro CIIU;
 el resultado es una comparación automática de palabras (no una verificación legal).
 """
@@ -60,7 +62,17 @@ def _row(r) -> dict:
     return d
 
 
-def in_bbox(bbox: list[float], rubro: str | None = None, comex: bool = False, limit: int = 1500) -> dict:
+def _local() -> bool:
+    from ..simulation import is_local
+    return is_local() and getattr(_LOCAL, "kind", None) == "completa"
+
+
+def natural_allowed() -> bool:
+    _conn()
+    return _local()
+
+
+def in_bbox(bbox: list[float], rubro: str | None = None, comex: bool = False, limit: int = 1500, tipo: str = "juridica") -> dict:
     c = _conn()
     if not c:
         return {"available": False, "items": []}
@@ -69,7 +81,13 @@ def in_bbox(bbox: list[float], rubro: str | None = None, comex: bool = False, li
         return {"available": True, "items": [], "zoom_in": True, "origin": _LOCAL.kind}
     cond, args = ["latitud BETWEEN ? AND ?", "longitud BETWEEN ? AND ?"], [s, n, w, e]
     if _LOCAL.kind == "completa":
-        cond += ["tipo_persona = 'Persona Juridica'", "estado_ruc = 'ACTIVO'"]
+        if tipo == "natural" and _local():
+            cond += ["tipo_persona = 'Persona Natural'", "estado_ruc = 'ACTIVO'"]
+        elif tipo == "todas" and _local():
+            cond += ["estado_ruc = 'ACTIVO'"]
+        else:
+            tipo = "juridica"
+            cond += ["tipo_persona = 'Persona Juridica'", "estado_ruc = 'ACTIVO'"]
         idx = "INDEXED BY ix_emp_mapa"
     else:
         idx = ""
@@ -81,15 +99,17 @@ def in_bbox(bbox: list[float], rubro: str | None = None, comex: bool = False, li
     sel = ", ".join(FIELDS[:16])
     rows = c.execute(f"SELECT {sel} FROM empresa {idx} WHERE {' AND '.join(cond)} LIMIT ?", (*args, min(limit, 3000))).fetchall()
     items = [dict(zip(FIELDS[:16], r)) for r in rows]
-    return {"available": True, "origin": _LOCAL.kind, "items": items, "truncated": len(items) >= min(limit, 3000),
+    for it in items:
+        it["tipo"] = "natural" if str(it["ruc"]).startswith("10") else "juridica"
+    return {"available": True, "origin": _LOCAL.kind, "items": items, "tipo": tipo, "natural_allowed": _local(), "truncated": len(items) >= min(limit, 3000),
             "provenance": {"publisher": "SUNAT (padrón RUC) · Aduanet · sitios web declarados", "nature": "oficial",
                            "geographic_level": "punto geocodificado (dirección fiscal)",
                            "transformation": "Portal de Empresas local: geocodificación de la dirección fiscal; filtro Persona Jurídica activa"}}
 
 
 def ficha(ruc: str) -> dict | None:
-    if not re.fullmatch(r"20\d{9}", ruc or ""):
-        return None       # RUC 10 = persona natural: no se publica
+    if not re.fullmatch(r"20\d{9}", ruc or "") and not (re.fullmatch(r"10\d{9}", ruc or "") and natural_allowed()):
+        return None       # RUC 10 = persona natural: solo en la instalación local con la base completa
     c = _conn()
     if not c:
         return None
@@ -180,3 +200,28 @@ def web_contrast(ruc: str) -> dict:
             "veredicto": verdict, "naturaleza": "calculado",
             "nota": "Comparación automática de palabras entre la actividad CIIU declarada en SUNAT y la portada pública del sitio.",
             "buscar": d["enlaces"]["buscar_web"]}
+
+
+def _up(s: str) -> str:
+    return unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode().upper().strip()
+
+
+def naturals_in_district(dep: str, prov: str, dist: str, limit: int = 150) -> dict:
+    """RUC 10 (persona natural con negocio) con distrito asignado en la base local. Solo instalación local.
+
+    Sin teléfonos, correos ni representantes. La base trae distrito para una fracción pequeña de los RUC 10:
+    el conteo es de los que lo tienen, no del total real del distrito.
+    """
+    if not natural_allowed():
+        raise PermissionError("RUC 10 solo en la instalación local con la base completa")
+    c = _conn()
+    args = (_up(dep), _up(prov), _up(dist))
+    est = c.execute("SELECT estado_ruc, count(*) FROM empresa INDEXED BY ix_emp_geo WHERE departamento = ? AND provincia = ? AND distrito = ? "
+                    "AND tipo_persona LIKE 'Persona Natural%' GROUP BY 1 ORDER BY 2 DESC", args).fetchall()
+    rows = c.execute("SELECT ruc, razon_social, nombre_comercial, ciiu_descripcion, rubro_normalizado, direccion_fiscal, condicion_domicilio "
+                     "FROM empresa INDEXED BY ix_emp_geo WHERE departamento = ? AND provincia = ? AND distrito = ? "
+                     "AND tipo_persona LIKE 'Persona Natural%' AND estado_ruc = 'ACTIVO' LIMIT ?", (*args, min(limit, 500))).fetchall()
+    keys = ("ruc", "nombre", "nombre_comercial", "actividad", "rubro", "direccion_fiscal", "condicion_domicilio")
+    return {"local_only": True, "por_estado": dict(est), "activos": [dict(zip(keys, r)) for r in rows],
+            "nota": "Padrón SUNAT local. Solo RUC 10 con distrito asignado en la base (cobertura parcial); sin geocodificar.",
+            "kind": "oficial"}
