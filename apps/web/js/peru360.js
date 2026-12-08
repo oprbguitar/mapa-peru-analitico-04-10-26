@@ -647,9 +647,12 @@ function tabEmpresas() {
   const s = st.api.companies || {}
   const nat = st.comp.naturalAllowed
   return `<p class="note">${s.available ? `Origen: base ${esc(s.origin)}. ` : 'Base de empresas no disponible en este servidor. '}Contribuyentes activos
-    geolocalizados por su domicilio fiscal (padrón SUNAT). ${nat ? 'En el mapa: personas jurídicas (RUC 20).' : 'En línea solo personas jurídicas (RUC 20).'}
+    geolocalizados por su domicilio fiscal (padrón SUNAT). ${nat ? 'En esta PC: RUC 20 y RUC 10 (elige abajo).' : 'En línea solo personas jurídicas (RUC 20).'}
     Nunca teléfonos, correos ni representantes. Acerca el mapa (nivel 12+) para cargar.</p>
-    ${nat ? '<p class="note">Los <b>RUC 10</b> de tu base no traen coordenadas: los ves en <b>Territorio</b>, en la ficha de cada distrito.</p>' : ''}
+    ${nat ? `<label class="p360-row"><span>Tipo</span><select id="p360-ctipo">
+      ${[['juridica', 'RUC 20 · personas jurídicas'], ['natural', 'RUC 10 · personas naturales con negocio'], ['todas', 'Ambos']].map(([v, l]) => `<option value="${v}"${(st.comp.tipo || 'juridica') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="note">Los <b>RUC 10</b> se ubican con el geocodificador local (solo en esta PC) sobre calles y números de OSM.
+      Precisión: <b>puerta</b> exacta · <b>interpolada</b> entre números · <b>lote</b> · <b>calle</b> (punto de la vía, sin número) · <b>sector</b>. ${kindBadge('calculado', 'calculado')}</p>` : ''}
     <label class="p360-row"><input type="checkbox" id="p360-comex"><span>Solo con comercio exterior (importa/exporta)</span></label>
     <div id="p360-comp-out"></div><div id="p360-comp-card"></div>`
 }
@@ -666,7 +669,15 @@ async function loadCompanies() {
   st.comp.items = d.items
   setData('p360-comp', d.items.map((e) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [e.longitud, e.latitud] }, properties: { ruc: e.ruc, comex: e.comercio_exterior ? 1 : 0, nat: e.tipo === 'natural' ? 1 : 0, name: e.razon_social } })))
   const rub = groupBy(d.items, (e) => e.rubro_normalizado || 'Sin rubro')
-  if (out) out.innerHTML = `<p class="note">${fmt(d.items.length)} empresas en la vista${d.truncated ? ' (tope alcanzado: acerca más)' : ''} ${kindBadge('oficial', 'SUNAT')}</p>
+  const nNat = d.items.filter((e) => e.tipo === 'natural')
+  const prec = groupBy(nNat, (e) => e.precision || '—')
+  const geo = d.natural_geo
+  const natNote = d.tipo !== 'juridica'
+    ? (geo?.available
+      ? `<p class="note">${fmt(nNat.length)} RUC 10 en la vista · ${[...prec].map(([k, l]) => `${esc(k)} ${l.length}`).join(' · ')}. Geocodificado ${esc((geo.generado || '').slice(0, 10))}.</p>`
+      : `<p class="note">${esc(geo?.note || 'RUC 10 sin geocodificar.')}</p>`)
+    : ''
+  if (out) out.innerHTML = `<p class="note">${fmt(d.items.length)} contribuyentes en la vista${d.truncated ? ' (tope alcanzado: acerca más)' : ''} ${kindBadge('oficial', 'SUNAT')}</p>${natNote}
     <table class="p360-table"><tbody>${[...rub].sort((a, b) => b[1].length - a[1].length).slice(0, 10).map(([r, l]) => `<tr><td>${esc(r)}</td><td>${l.length}</td></tr>`).join('')}</tbody></table>`
 }
 async function showCompany(ruc) {
@@ -679,7 +690,8 @@ async function showCompany(ruc) {
     <dl class="p360-dl"><dt>Nombre comercial</dt><dd>${esc(e.nombre_comercial || '—')}</dd>
       <dt>Rubro</dt><dd>${esc(e.rubro_normalizado || '—')}</dd><dt>Actividad CIIU</dt><dd>${esc(e.ciiu_codigo || '')} ${esc(e.ciiu_descripcion || '—')}</dd>
       <dt>Comercio exterior</dt><dd>${esc(e.comercio_exterior || 'No registra')}</dd><dt>Trabajadores</dt><dd>${e.num_trabajadores ? fmt(e.num_trabajadores) : '—'}</dd>
-      <dt>Domicilio fiscal</dt><dd>${esc(e.direccion_fiscal || '—')}</dd><dt>Condición</dt><dd>${esc(e.condicion_domicilio || '—')}</dd>
+      <dt>Domicilio fiscal</dt><dd>${esc(e.direccion_fiscal || '—')}</dd>
+      ${e.geo !== undefined ? `<dt>Ubicación en el mapa</dt><dd>${e.geo ? `${esc(e.geo.precision)} · ${esc(e.geo.via || '')} ${kindBadge('calculado', 'OSM')}` : 'No se pudo ubicar su dirección'}</dd>` : ''}<dt>Condición</dt><dd>${esc(e.condicion_domicilio || '—')}</dd>
       <dt>Contratos con el Estado</dt><dd>${e.num_contratos ? `${fmt(e.num_contratos)} · S/ ${fmt(e.monto_contratado, 0)}` : '—'}</dd>
       <dt>Productos / servicios</dt><dd>${esc(e.productos_servicios || '—')}</dd><dt>Web declarada</dt><dd>${esc(e.sitio_web || '—')}</dd></dl>
     <div class="p360-actions"><button class="btn" type="button" data-web="${esc(e.ruc)}">Contrastar con su web</button>

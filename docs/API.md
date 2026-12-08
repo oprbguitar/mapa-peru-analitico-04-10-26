@@ -129,6 +129,7 @@ BUDGET_DENIED · DEADLINE_EXCEEDED · PROVIDER_UNAVAILABLE · OUTPUT_INVALID · 
 | GET | `/api/v1/local/street?lat=&lon=&r=250` | **Solo local.** Vías, cruce, puerta estimada, casas numeradas, manzana/lote, código postal y agregados de la calle. |
 | GET | `/api/v1/local/people/district?ubigeo=` | **Solo local.** Agregados del padrón por distrito y pirámide provincial (supresión menor que 10). |
 | GET | `/api/v1/local/people/ruc10?dep=&prov=&dist=&limit=` | **Solo local.** RUC 10 con distrito asignado: conteo por estado y activos (sin contactos). |
+| GET | `/api/v1/intel/companies?bbox=&tipo=natural\|todas` | **`tipo` distinto de `juridica` solo en local.** RUC 10 geocodificados (`data/local/ruc10_geo.sqlite`) con `precision`; `natural_geo` resume la corrida. En línea se ignora y devuelve solo RUC 20. |
 | GET | `/api/v1/intel/ops/target?lat=&lon=&salt=` | Objetivo simulado: dirección aproximada (OSM) + persona **FICTICIA** con documento `SIM-XXXXXX`; `kind: simulacion`. |
 
 ## Operativos conjuntos (en línea y local)

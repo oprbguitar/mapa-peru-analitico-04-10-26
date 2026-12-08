@@ -37,3 +37,6 @@ data/branding/
 
 # entrega local CENEPRED (shape/raster de ~800 MB): los derivados versionados están en apps/web/data/nino2627
 Data Niño 2026/
+
+# derivados locales con datos personales (RUC 10): nunca se versionan ni se despliegan
+data/local/

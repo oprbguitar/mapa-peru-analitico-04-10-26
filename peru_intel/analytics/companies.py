@@ -79,32 +79,88 @@ def in_bbox(bbox: list[float], rubro: str | None = None, comex: bool = False, li
     w, s, e, n = bbox
     if (e - w) * (n - s) > 4.0:
         return {"available": True, "items": [], "zoom_in": True, "origin": _LOCAL.kind}
-    cond, args = ["latitud BETWEEN ? AND ?", "longitud BETWEEN ? AND ?"], [s, n, w, e]
-    if _LOCAL.kind == "completa":
-        if tipo == "natural" and _local():
-            cond += ["tipo_persona = 'Persona Natural'", "estado_ruc = 'ACTIVO'"]
-        elif tipo == "todas" and _local():
-            cond += ["estado_ruc = 'ACTIVO'"]
-        else:
-            tipo = "juridica"
-            cond += ["tipo_persona = 'Persona Juridica'", "estado_ruc = 'ACTIVO'"]
-        idx = "INDEXED BY ix_emp_mapa"
+    if tipo in ("natural", "todas") and _local():
+        nat = _naturals_bbox(c, bbox, min(limit, 3000))
     else:
-        idx = ""
+        nat, tipo = [], "juridica"
+    items = [] if tipo == "natural" else _juridicas_bbox(c, bbox, rubro, comex, min(limit, 3000))
+    if rubro:
+        nat = [it for it in nat if it.get("rubro_normalizado") == rubro]
+    if comex:
+        nat = []
+    truncated = len(items) >= min(limit, 3000) or len(nat) >= min(limit, 3000)
+    items += nat
+    for it in items:
+        it["tipo"] = "natural" if str(it["ruc"]).startswith("10") else "juridica"
+    return {"available": True, "origin": _LOCAL.kind, "items": items, "tipo": tipo, "natural_allowed": _local(),
+            "natural_geo": geo_status() if _local() else None, "truncated": truncated,
+            "provenance": {"publisher": "SUNAT (padrón RUC) · Aduanet · sitios web declarados · OpenStreetMap", "nature": "oficial",
+                           "geographic_level": "punto geocodificado (dirección fiscal)",
+                           "transformation": "Portal de Empresas local: geocodificación de la dirección fiscal; filtro activo. "
+                                             "RUC 10: geocodificador local sobre calles y números de OSM (campo precision)"}}
+
+
+def _juridicas_bbox(c, bbox, rubro, comex, limit) -> list[dict]:
+    w, s, e, n = bbox
+    cond, args = ["latitud BETWEEN ? AND ?", "longitud BETWEEN ? AND ?"], [s, n, w, e]
+    idx = ""
+    if _LOCAL.kind == "completa":
+        cond += ["tipo_persona = 'Persona Juridica'", "estado_ruc = 'ACTIVO'"]
+        idx = "INDEXED BY ix_emp_mapa"
     if rubro:
         cond.append("rubro_normalizado = ?")
         args.append(rubro)
     if comex:
         cond.append("comercio_exterior IS NOT NULL")
     sel = ", ".join(FIELDS[:16])
-    rows = c.execute(f"SELECT {sel} FROM empresa {idx} WHERE {' AND '.join(cond)} LIMIT ?", (*args, min(limit, 3000))).fetchall()
-    items = [dict(zip(FIELDS[:16], r)) for r in rows]
-    for it in items:
-        it["tipo"] = "natural" if str(it["ruc"]).startswith("10") else "juridica"
-    return {"available": True, "origin": _LOCAL.kind, "items": items, "tipo": tipo, "natural_allowed": _local(), "truncated": len(items) >= min(limit, 3000),
-            "provenance": {"publisher": "SUNAT (padrón RUC) · Aduanet · sitios web declarados", "nature": "oficial",
-                           "geographic_level": "punto geocodificado (dirección fiscal)",
-                           "transformation": "Portal de Empresas local: geocodificación de la dirección fiscal; filtro Persona Jurídica activa"}}
+    rows = c.execute(f"SELECT {sel} FROM empresa {idx} WHERE {' AND '.join(cond)} LIMIT ?", (*args, limit)).fetchall()
+    return [dict(zip(FIELDS[:16], r)) for r in rows]
+
+
+# RUC 10 geocodificados en esta PC por scripts/geocode_ruc10.py (nunca se versiona ni se despliega)
+GEO_DB = config.DATA / "local" / "ruc10_geo.sqlite"
+
+
+def _geo():
+    g = getattr(_LOCAL, "g", None)
+    if g is None and GEO_DB.exists():
+        g = sqlite3.connect(f"file:{GEO_DB.as_posix()}?mode=ro", uri=True, check_same_thread=False)
+        _LOCAL.g = g
+    return g
+
+
+def geo_status() -> dict:
+    g = _geo()
+    if not g:
+        return {"available": False, "note": "Ejecuta scripts/geocode_ruc10.py en esta PC para ubicar los RUC 10."}
+    meta = dict(g.execute("SELECT k, v FROM meta").fetchall())
+    import json
+    return {"available": True, "generado": meta.get("generado"), "stats": json.loads(meta.get("stats") or "{}"),
+            "fuente": meta.get("fuente_geo")}
+
+
+def _naturals_bbox(c, bbox, limit) -> list[dict]:
+    g = _geo()
+    if not g:
+        return []
+    w, s, e, n = bbox
+    geo = g.execute("SELECT ruc, lat, lng, precision FROM geo WHERE rowid IN "
+                    "(SELECT id FROM geo_rt WHERE minx >= ? AND maxx <= ? AND miny >= ? AND maxy <= ?) LIMIT ?",
+                    (w, e, s, n, limit)).fetchall()
+    if not geo:
+        return []
+    by = {r[0]: r for r in geo}
+    sel = ", ".join(FIELDS[:14])
+    out = []
+    rucs = list(by)
+    for i in range(0, len(rucs), 500):
+        part = rucs[i:i + 500]
+        for r in c.execute(f"SELECT {sel} FROM empresa WHERE ruc IN ({','.join('?' * len(part))})", part):
+            d = dict(zip(FIELDS[:14], r))
+            _, la, lo, prec = by[d["ruc"]]
+            d.update(latitud=la, longitud=lo, precision=prec, comercio_exterior=None, sitio_web=None)
+            out.append(d)
+    return out
 
 
 def ficha(ruc: str) -> dict | None:
@@ -117,6 +173,11 @@ def ficha(ruc: str) -> dict | None:
     if not r:
         return None
     d = _row(r)
+    if ruc.startswith("10"):
+        g = _geo()
+        hit = g.execute("SELECT lat, lng, precision, via FROM geo WHERE ruc = ?", (ruc,)).fetchone() if g else None
+        d["geo"] = ({"lat": hit[0], "lng": hit[1], "precision": hit[2], "via": hit[3], "naturaleza": "calculado",
+                     "fuente": "geocodificador local sobre OpenStreetMap"} if hit else None)
     d["enlaces"] = {
         "sunat": "https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp",
         "oece": f"https://contratacionesabiertas.oece.gob.pe/proveedor/PE-RUC-{ruc}",

@@ -14,7 +14,7 @@
 | Simulaciones con casos reales de prensa | Operativos → Guardados → **Casos reales de prensa**: 6 casos con su nota (Caretas, Correo, RPP, El Peruano), entre ellos Titanic 2026, Los Letales del Norte, Cuentas del miedo, Los Gotas del Callao, Centinela de Hierro (Pataz) y Lima Este. La fecha, las entidades, los efectivos, los inmuebles, los detenidos y los lugares salen de la nota. El punto exacto (centroide del distrito o sede OSM), la hora y la dotación por punto son **supuestos**. Sin nombres de personas. |
 | Proximidad de calle bien detallada (solo en esta PC) | Perú 360 → Radar y zonas → **▦ Calle**: vías a menos de 250 m con su distancia, cruce más cercano, número de puerta frente al punto (casa OSM o interpolado), puertas numeradas cercanas, manzana/lote, código postal y agregados del padrón por calle. El objetivo simulado de Operativos también lo incluye. |
 | Integrar `D:\databases\people` (solo local) | Se usa **solo como direcciones y estadística agregada**: registros, calles y direcciones por distrito, calles con más registros, pirámide de nacimientos por provincia y conteos por calle, con supresión de valores menores que 10. **No** se leen la tabla `residente`, los índices de DNI, nombres, familias ni homónimos, y no hay conteos por puerta: ningún resultado identifica a una persona. Ruta `PI_PEOPLE_DIR`; endpoints `/api/v1/local/*` con 403 en línea. |
-| Integrar RUC 10 (solo local) | Territorio → ficha del distrito: RUC 10 con distrito asignado (conteo por estado y lista de activos con actividad y dirección fiscal, sin teléfonos, correos ni representantes). La base local no trae coordenadas ni distrito para la mayoría de los 15,4 millones de RUC 10, por eso no aparecen como puntos. En línea: 403. |
+| Integrar RUC 10 (solo local) | Territorio → ficha del distrito: RUC 10 con distrito asignado (conteo por estado y lista de activos, sin teléfonos, correos ni representantes). **Empresas → Tipo: RUC 10 o Ambos**: puntos rosados ubicados por el geocodificador local `scripts/geocode_ruc10.py` (ver abajo). En línea: 403 y sin puntos. |
 
 Verificación: 222 pruebas, `design-lint` APROBADO; en el navegador se comprobaron el inicio coloreado, el caso «Cuentas del miedo»
 (10 puntos), la calle en Av. José Pardo (cruce con Elías Aguirre a 14 m, puerta ≈615 y código postal 15074) y la ficha de
@@ -857,3 +857,20 @@ node 'C:\Users\oprbg\Documents\Claude\AI-Design-Harness\bin\design-lint.mjs' .
 Las capturas del E2E se guardan en `output/e2e/enso360-*.png`. No se realizó despliegue remoto.
 
 Validación local de esta entrega: 196/196 pruebas Python (con salida UTF-8 en Windows); 7/7 pruebas nuevas de lógica JS; cobertura de los dos módulos puros: 100 % de líneas y 88,46 % de ramas (no es cobertura global de la interfaz). Recorrido real en Chrome a 360/768/1280/1600 px: fases, comparación A/B, exportación, guardado/recuperación, episodios, ausencia de raster actual para 1982 y desbordamiento horizontal comprobados. Design-lint: APROBADO, 0/20. La suite Python inicialmente encontró el problema de codificación cp1252 del launcher preexistente; con PYTHONIOENCODING=utf-8 pasó sin modificar el launcher. Se conservó la eliminación ajena de INICIAR-CONTENEDOR.bat.
+
+## Geocodificador local de RUC 10 (solo en esta PC)
+
+`python scripts/geocode_ruc10.py` recorre el padrón local (`D:\databases\portal\empresas_full.db`, lectura) y ubica
+la dirección fiscal de cada RUC 10 **activo con distrito y dirección** sobre OpenStreetMap local
+(`D:\databases\people\osm-casas-v1.sqlite`, `osm-calles-v1.sqlite`). Tarda ~2 minutos (lectura secuencial de 24 GB).
+
+- Salida: `data/local/ruc10_geo.sqlite` (ruc, ubigeo, lat, lng, precisión, calle encontrada). Está en `.gitignore`
+  y `.dockerignore`: nunca se versiona ni se despliega. No copia nombres ni contactos; la ficha se lee al vuelo.
+- Precisión: `puerta` (número exacto en OSM) · `interpolada` (entre dos números de la misma calle, mismo lado) ·
+  `lote` (manzana y lote) · `calle` (punto sobre la vía, sin número) · `sector` (urbanización o AA.HH.).
+  **Nunca** se usa el centroide del distrito. Si hay dos calles candidatas, no se adivina.
+- Resultado del 2026-12-08: 4 930 RUC 10 activos con distrito y dirección (los demás 12,4 millones de activos
+  naturales no traen ubigeo ni dirección en la base) → 3 463 ubicados (70,2 %): 285 puerta, 459 interpolada,
+  12 lote, 2 641 calle, 66 sector.
+- Se ejecuta solo si `is_local()` es verdadero (sin `PI_PUBLIC_ACCESS_PASSWORD` ni `RENDER`).
+- Vuelve a ejecutarlo cuando actualices el padrón o el extracto de OSM.
